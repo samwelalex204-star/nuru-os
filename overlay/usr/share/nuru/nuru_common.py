@@ -1,0 +1,200 @@
+"""Shared helpers for Nuru OS apps: settings, translations, theme, icons, app list."""
+import json
+import os
+import shutil
+import signal
+import subprocess
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gtk  # noqa: E402
+
+NURU_DIR = os.environ.get("NURU_DIR", "/usr/share/nuru")
+CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".config", "nuru")
+SETTINGS_FILE = os.path.join(CONFIG_DIR, "settings.json")
+VERSION = "1.0"
+
+DEFAULTS = {"lang": "en", "tube_quality": 360}
+
+# ---------------------------------------------------------------- settings
+def load_settings():
+    data = dict(DEFAULTS)
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            data.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return data
+
+
+def save_settings(data):
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    tmp = SETTINGS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, SETTINGS_FILE)
+
+
+# ---------------------------------------------------------------- language
+STRINGS = {
+    "greeting": ("Welcome", "Karibu"),
+    "youtube": ("YouTube", "YouTube"),
+    "browser": ("Browser", "Kivinjari"),
+    "music": ("Music", "Muziki"),
+    "videos": ("Videos", "Video"),
+    "photos": ("Photos", "Picha"),
+    "files": ("Files", "Faili"),
+    "settings": ("Settings", "Mipangilio"),
+    "terminal": ("Terminal", "Terminal"),
+    "home": ("Home", "Nyumbani"),
+    "apps_open": ("Open apps", "Programu zilizo wazi"),
+    "no_apps": ("No apps open", "Hakuna programu iliyo wazi"),
+    "close_app": ("Close app", "Funga programu"),
+    "keyboard": ("Keyboard", "Kibodi"),
+    "power": ("Power", "Nguvu"),
+    "restart": ("Restart", "Washa upya"),
+    "shutdown": ("Shut down", "Zima"),
+    "search": ("Search YouTube", "Tafuta YouTube"),
+    "searching": ("Searching…", "Inatafuta…"),
+    "loading_video": ("Opening video…", "Inafungua video…"),
+    "no_results": ("No results. Check Wi-Fi and try again.",
+                   "Hakuna matokeo. Angalia Wi-Fi ujaribu tena."),
+    "quality": ("Quality", "Ubora"),
+    "wifi": ("Wi-Fi", "Wi-Fi"),
+    "display": ("Display", "Skrini"),
+    "sound": ("Sound", "Sauti"),
+    "language": ("Language", "Lugha"),
+    "updates": ("Updates", "Masasisho"),
+    "storage": ("Storage", "Hifadhi"),
+    "about": ("About", "Kuhusu"),
+    "install": ("Install to tablet", "Sakinisha kwenye tablet"),
+    "scan": ("Scan", "Tafuta mitandao"),
+    "connect": ("Connect", "Unganisha"),
+    "password": ("Password", "Nenosiri"),
+    "connected": ("Connected", "Imeunganishwa"),
+    "brightness": ("Brightness", "Mwangaza"),
+    "volume": ("Volume", "Sauti"),
+    "update_tube": ("Update YouTube engine", "Sasisha injini ya YouTube"),
+    "update_tube_help": ("Run this if videos stop playing. YouTube changes often.",
+                         "Bonyeza hapa video zikiacha kucheza. YouTube hubadilika mara kwa mara."),
+    "working": ("Working…", "Inafanya kazi…"),
+    "done": ("Done", "Imekamilika"),
+    "failed": ("Failed", "Imeshindwa"),
+    "lang_help": ("Restart apps to see the new language.",
+                  "Fungua upya programu ili kuona lugha mpya."),
+    "install_help": (
+        "Copies Nuru OS from this USB drive onto the tablet's internal storage. "
+        "This ERASES Windows RT and everything on the tablet. Make your recovery USB first.",
+        "Inanakili Nuru OS kutoka kwenye flash hii kwenda kwenye hifadhi ya ndani ya tablet. "
+        "Hii INAFUTA Windows RT na kila kitu kwenye tablet. Tengeneza recovery USB kwanza."),
+    "install_btn": ("Start installer", "Anza usakinishaji"),
+    "tagline": ("Your tablet, reborn.", "Tablet yako, upya."),
+}
+
+
+def T(key):
+    lang = load_settings().get("lang", "en")
+    pair = STRINGS.get(key, (key, key))
+    return pair[1] if lang == "sw" else pair[0]
+
+
+# ---------------------------------------------------------------- theme
+def apply_theme():
+    settings = Gtk.Settings.get_default()
+    if settings is not None:
+        settings.set_property("gtk-application-prefer-dark-theme", True)
+    provider = Gtk.CssProvider()
+    provider.load_from_path(os.path.join(NURU_DIR, "theme.css"))
+    screen = Gdk.Screen.get_default()
+    if screen is not None:
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+def icon(name, size=48):
+    """Load one of our SVG icons as a Gtk.Image."""
+    path = os.path.join(NURU_DIR, "icons", name + ".svg")
+    try:
+        pix = GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size)
+        return Gtk.Image.new_from_pixbuf(pix)
+    except Exception:  # missing icon or no SVG loader
+        return Gtk.Image.new_from_icon_name("image-missing", Gtk.IconSize.DIALOG)
+
+
+# ---------------------------------------------------------------- system helpers
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+def spawn(cmd):
+    """Start a program detached from us. Returns Popen or None."""
+    try:
+        return subprocess.Popen(cmd, start_new_session=True,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+
+
+def run(cmd, timeout=30):
+    """Run a command and return (exit_code, stdout)."""
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def browser_command():
+    for cmd in (["chromium", "--ozone-platform=wayland", "--disable-gpu",
+                 "--process-per-site", "--renderer-process-limit=2"],
+                ["firefox-esr"], ["firefox"]):
+        if have(cmd[0]):
+            return cmd
+    return None
+
+
+def browser_app_id():
+    cmd = browser_command()
+    return cmd[0] if cmd else "browser"
+
+
+# Tiles on the home screen: (id, label key, icon, colour, command, wayland app_id)
+def app_list():
+    home = os.path.expanduser("~")
+    apps = [
+        ("tube", "youtube", "play", "#E53935", ["nuru-tube"], "nuru-tube"),
+        ("browser", "browser", "globe", "#1E88E5", browser_command(), browser_app_id()),
+        ("music", "music", "music", "#8E24AA", ["audacious"], "audacious"),
+        ("videos", "videos", "film", "#00897B",
+         ["thunar", os.path.join(home, "Videos")], "thunar"),
+        ("photos", "photos", "image", "#F4511E",
+         ["ristretto", os.path.join(home, "Pictures")], "ristretto"),
+        ("files", "files", "folder", "#6D4C41", ["thunar", home], "thunar"),
+        ("settings", "settings", "gear", "#546E7A", ["nuru-settings"], "nuru-settings"),
+        ("terminal", "terminal", "terminal", "#37474F", ["foot"], "foot"),
+    ]
+    return [a for a in apps if a[4] is not None]
+
+
+# Window control through the wlr foreign-toplevel protocol (labwc supports it).
+def wm_focus(app_id):
+    return run(["wlrctl", "toplevel", "focus", "app_id:" + app_id], 5)[0] == 0
+
+
+def wm_minimize_all():
+    run(["wlrctl", "toplevel", "minimize"], 5)
+
+
+def wm_close_focused():
+    run(["wlrctl", "toplevel", "close", "state:focused"], 5)
+
+
+def toggle_keyboard():
+    code, out = run(["pgrep", "-f", "wvkbd"], 5)
+    for pid in out.split():
+        try:
+            os.kill(int(pid), signal.SIGRTMIN)
+        except (OSError, ValueError):
+            pass

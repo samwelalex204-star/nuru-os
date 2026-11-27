@@ -1,0 +1,4 @@
+# Nuru OS: started by labwc
+nuru-shell >"$HOME/.cache/nuru-shell.log" 2>&1 &
+# On-screen keyboard, hidden until the keyboard button in the bar is tapped
+wvkbd-mobintl --hidden -L 300 >/dev/null 2>&1 &

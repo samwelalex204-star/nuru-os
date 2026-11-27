@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Nuru Settings
+Comment=Wi-Fi, display, sound, language
+Exec=nuru-settings
+Icon=/usr/share/nuru/icons/logo.svg
+Categories=Utility;

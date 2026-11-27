@@ -1,0 +1,62 @@
+name: Build Nuru OS image
+
+on:
+  push:
+    branches: [main]
+    paths: ["build/**", "overlay/**", ".github/workflows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nuru-build
+  cancel-in-progress: true
+
+jobs:
+  kernel:
+    # Older Ubuntu = older GCC, which suits the 5.17-based Surface RT kernel tree.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Surface RT kernel
+        run: build/kernel.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: out/kernel
+          retention-days: 3
+
+  image:
+    needs: kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/download-artifact@v4
+        with:
+          name: kernel
+          path: out/kernel
+      - name: Build root filesystem and USB image
+        run: sudo build/image.sh
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0-build${{ github.run_number }}"
+          {
+            echo "Nuru OS for the Microsoft Surface RT."
+            echo
+            echo "Download nuru-os.img.xz and write it to an 8 GB (or larger) USB drive with balenaEtcher or Rufus."
+            echo "Secure Boot must be turned off on the tablet first (Yahallo). Login: nuru / nuru."
+            echo
+            echo '```'
+            cat out/rootfs/etc/nuru-release
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" out/nuru-os.img.xz out/nuru-os.img.xz.sha256 \
+            --title "Nuru OS 1.0 (build ${{ github.run_number }})" --notes-file notes.md

@@ -1,0 +1,60 @@
+#!/bin/bash
+# Nuru OS installer: copy the running system (from USB) onto the tablet's internal eMMC.
+# WARNING: erases the internal storage, including Windows RT.
+set -euo pipefail
+TARGET="${1:-/dev/mmcblk0}"
+SRC_ROOT="$(findmnt -no SOURCE /)"
+SRC_DISK="/dev/$(lsblk -no PKNAME "$SRC_ROOT" | head -n1)"
+SRC_ESP="$(lsblk -lnpo NAME,PARTLABEL "$SRC_DISK" | awk '$2=="NURU_BOOT"{print $1}')"
+
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
+[ -b "$TARGET" ] || { echo "No internal storage found at $TARGET."; exit 1; }
+case "$SRC_ROOT" in "$TARGET"*) echo "Nuru OS is already running from $TARGET."; exit 1;; esac
+[ -n "$SRC_ESP" ] || { echo "Cannot find the NURU_BOOT partition on $SRC_DISK."; exit 1; }
+
+SIZE_GB=$(( $(blockdev --getsize64 "$TARGET") / 1000000000 ))
+echo
+echo "  This will ERASE EVERYTHING on the tablet's internal storage ($TARGET, ${SIZE_GB} GB),"
+echo "  including Windows RT, and install Nuru OS there."
+echo "  Make sure you have a Windows RT recovery USB before continuing."
+echo
+read -r -p "  Type ERASE to continue: " answer
+[ "$answer" = "ERASE" ] || { echo "Cancelled."; exit 1; }
+
+P="$TARGET"; case "$TARGET" in *[0-9]) P="${TARGET}p";; esac
+echo "== Partitioning $TARGET"
+wipefs -a "$TARGET"
+sgdisk -Z "$TARGET"
+sgdisk -n 1:2048:+256M -t 1:EF00 -c 1:NURU_BOOT \
+       -n 2:0:0 -t 2:8300 -c 2:NURU_ROOT "$TARGET"
+partprobe "$TARGET"; sleep 2
+ROOT_PARTUUID="$(sgdisk -i 2 "$TARGET" | awk -F': ' '/Partition unique GUID/{print tolower($2)}')"
+
+echo "== Formatting"
+mkfs.vfat -F 32 -n NURUBOOT "${P}1"
+mkfs.ext4 -F -L NURU_ROOT_INT "${P}2"
+
+echo "== Copying system (this takes a while)"
+mkdir -p /mnt/nuru-root /mnt/nuru-esp /mnt/nuru-srcesp
+mount "${P}2" /mnt/nuru-root
+rsync -aHAX --info=progress2 --one-file-system \
+  --exclude=/proc/* --exclude=/sys/* --exclude=/dev/* --exclude=/run/* \
+  --exclude=/tmp/* --exclude=/mnt/* --exclude=/media/* / /mnt/nuru-root/
+sed -i 's#^LABEL=NURU_ROOT[[:space:]]#PARTUUID='"$ROOT_PARTUUID"' #' /mnt/nuru-root/etc/fstab
+mkdir -p /mnt/nuru-root/var/lib/nuru && touch /mnt/nuru-root/var/lib/nuru/firstboot-done
+
+echo "== Installing boot files"
+mount "${P}1" /mnt/nuru-esp
+mount -o ro "$SRC_ESP" /mnt/nuru-srcesp
+cp -r /mnt/nuru-srcesp/. /mnt/nuru-esp/
+sed -i "s#root=PARTUUID=[0-9a-fA-F-]*#root=PARTUUID=$ROOT_PARTUUID#" /mnt/nuru-esp/EFI/Boot/grub.cfg
+sed -i "s#root=PARTUUID=[0-9a-fA-F-]*#root=PARTUUID=$ROOT_PARTUUID#" /mnt/nuru-esp/startup.nsh 2>/dev/null || true
+# Some firmware only looks for the Windows boot manager path, so put GRUB there too.
+mkdir -p /mnt/nuru-esp/EFI/Microsoft/Boot
+cp /mnt/nuru-esp/EFI/Boot/bootarm.efi /mnt/nuru-esp/EFI/Microsoft/Boot/bootmgfw.efi
+cp /mnt/nuru-esp/EFI/Boot/grub.cfg /mnt/nuru-esp/EFI/Microsoft/Boot/grub.cfg
+sync
+umount /mnt/nuru-srcesp /mnt/nuru-esp /mnt/nuru-root
+echo
+echo "Done. Shut down, remove the USB drive, and turn the tablet on."
+read -r -p "Press Enter to close." _

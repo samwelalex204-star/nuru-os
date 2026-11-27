@@ -1,0 +1,4 @@
+# Compressed swap in RAM: stretches the 2 GB on the Surface RT
+ALGO=lz4
+PERCENT=60
+PRIORITY=100

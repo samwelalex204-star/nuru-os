@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""Nuru Settings: Wi-Fi, display, sound, language, updates, storage, about, install."""
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import threading
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nuru_common as nc  # noqa: E402
+from gi.repository import GLib, Gtk  # noqa: E402
+
+
+def page_box(title_key):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+    box.set_margin_top(28)
+    box.set_margin_start(36)
+    box.set_margin_end(36)
+    box.set_margin_bottom(28)
+    title = Gtk.Label(label=nc.T(title_key), xalign=0)
+    title.get_style_context().add_class("title")
+    box.pack_start(title, False, False, 0)
+    return box
+
+
+def label(text, cls="subtitle", wrap=True):
+    lbl = Gtk.Label(label=text, xalign=0)
+    lbl.set_line_wrap(wrap)
+    lbl.get_style_context().add_class(cls)
+    return lbl
+
+
+def button(text, cls="flat-button"):
+    b = Gtk.Button(label=text)
+    b.get_style_context().add_class(cls)
+    b.set_halign(Gtk.Align.START)
+    return b
+
+
+def in_thread(work, done):
+    """Run work() off the UI thread, then done(result) on it."""
+    def runner():
+        result = work()
+        GLib.idle_add(lambda: (done(result), False)[1])
+    threading.Thread(target=runner, daemon=True).start()
+
+
+# ---------------------------------------------------------------- pages
+def wifi_page(win):
+    box = page_box("wifi")
+    status = label("")
+    box.pack_start(status, False, False, 0)
+    listbox = Gtk.ListBox()
+    listbox.get_style_context().add_class("card")
+    scan = button(nc.T("scan"), "big-button")
+    box.pack_start(scan, False, False, 0)
+    sc = Gtk.ScrolledWindow()
+    sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    sc.add(listbox)
+    box.pack_start(sc, True, True, 0)
+
+    def connect(ssid, secured):
+        password = None
+        if secured:
+            dialog = Gtk.Dialog(title=ssid, transient_for=win, modal=True)
+            dialog.add_button(nc.T("connect"), Gtk.ResponseType.OK)
+            entry = Gtk.Entry()
+            entry.set_visibility(False)
+            entry.set_placeholder_text(nc.T("password"))
+            entry.connect("activate", lambda e: dialog.response(Gtk.ResponseType.OK))
+            area = dialog.get_content_area()
+            area.set_spacing(12)
+            area.set_margin_top(16)
+            area.set_margin_start(16)
+            area.set_margin_end(16)
+            area.pack_start(entry, False, False, 0)
+            dialog.show_all()
+            ok = dialog.run() == Gtk.ResponseType.OK
+            password = entry.get_text()
+            dialog.destroy()
+            if not ok:
+                return
+        status.set_text(nc.T("working"))
+        cmd = ["nmcli", "dev", "wifi", "connect", ssid]
+        if password:
+            cmd += ["password", password]
+        in_thread(lambda: nc.run(cmd, 60),
+                  lambda r: (status.set_text(nc.T("connected") + ": " + ssid if r[0] == 0
+                                             else nc.T("failed")), refresh()))
+
+    def show(result):
+        code, out = result
+        for child in listbox.get_children():
+            listbox.remove(child)
+        seen = set()
+        for line in out.splitlines():
+            parts = line.split(":")
+            if len(parts) < 4 or not parts[1] or parts[1] in seen:
+                continue
+            active, ssid, signal, security = parts[0], parts[1], parts[2], parts[3]
+            seen.add(ssid)
+            row = Gtk.Box(spacing=12)
+            row.set_margin_top(6)
+            row.set_margin_bottom(6)
+            name = ssid + ("  ✓" if active == "yes" else "")
+            row.pack_start(label(name, "video-title", False), True, True, 0)
+            row.pack_start(label(signal + "%" + ("  · " + security if security else ""), "video-meta", False),
+                           False, False, 0)
+            b = button(nc.T("connect"))
+            b.connect("clicked", lambda _b, s=ssid, sec=bool(security): connect(s, sec))
+            row.pack_end(b, False, False, 0)
+            listbox.add(row)
+        listbox.show_all()
+        status.set_text("" if code == 0 else nc.T("failed"))
+
+    def refresh(*_a):
+        status.set_text(nc.T("working"))
+        in_thread(lambda: nc.run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,SECURITY",
+                                  "dev", "wifi", "list", "--rescan", "yes"], 40), show)
+
+    scan.connect("clicked", refresh)
+    GLib.idle_add(lambda: (refresh(), False)[1])
+    return box
+
+
+def display_page(win):
+    box = page_box("display")
+    box.pack_start(label(nc.T("brightness")), False, False, 0)
+    scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 5)
+    code, out = nc.run(["brightnessctl", "-m"], 5)
+    try:
+        scale.set_value(float(out.split(",")[3].rstrip("%")))
+    except (IndexError, ValueError):
+        scale.set_value(70)
+    scale.connect("value-changed",
+                  lambda s: nc.run(["brightnessctl", "set", "%d%%" % s.get_value()], 5))
+    box.pack_start(scale, False, False, 0)
+    return box
+
+
+def sound_page(win):
+    box = page_box("sound")
+    box.pack_start(label(nc.T("volume")), False, False, 0)
+    scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+    code, out = nc.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], 5)
+    try:
+        scale.set_value(float(out.split()[1]) * 100)
+    except (IndexError, ValueError):
+        scale.set_value(60)
+    scale.connect("value-changed",
+                  lambda s: nc.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@",
+                                    "%.2f" % (s.get_value() / 100)], 5))
+    box.pack_start(scale, False, False, 0)
+    return box
+
+
+def language_page(win):
+    box = page_box("language")
+    settings = nc.load_settings()
+    en = Gtk.RadioButton.new_with_label(None, "English")
+    sw = Gtk.RadioButton.new_with_label_from_widget(en, "Kiswahili")
+    (sw if settings.get("lang") == "sw" else en).set_active(True)
+
+    def changed(_w):
+        s = nc.load_settings()
+        s["lang"] = "sw" if sw.get_active() else "en"
+        nc.save_settings(s)
+        nc.spawn(["nuru-shell-restart"])
+    en.connect("toggled", changed)
+    for w in (en, sw):
+        w.get_style_context().add_class("title")
+        box.pack_start(w, False, False, 0)
+    box.pack_start(label(nc.T("lang_help")), False, False, 0)
+    return box
+
+
+def updates_page(win):
+    box = page_box("updates")
+    box.pack_start(label(nc.T("update_tube_help")), False, False, 0)
+    status = label("")
+    b = button(nc.T("update_tube"), "big-button")
+
+    def done(r):
+        status.set_text(nc.T("done") if r[0] == 0 else nc.T("failed"))
+        b.set_sensitive(True)
+
+    def go(_b):
+        b.set_sensitive(False)
+        status.set_text(nc.T("working"))
+        in_thread(lambda: nc.run(["nuru-update-tube"], 600), done)
+    b.connect("clicked", go)
+    box.pack_start(b, False, False, 0)
+    box.pack_start(status, False, False, 0)
+    return box
+
+
+def storage_page(win):
+    box = page_box("storage")
+    for path, name in (("/", "Nuru OS"), (os.path.expanduser("~"), "Home")):
+        try:
+            u = shutil.disk_usage(path)
+        except OSError:
+            continue
+        gb = 1024 ** 3
+        box.pack_start(label("%s: %.1f GB / %.1f GB" % (name, u.used / gb, u.total / gb),
+                             "video-title"), False, False, 0)
+        bar = Gtk.LevelBar.new_for_interval(0, 1)
+        bar.set_value(u.used / u.total if u.total else 0)
+        bar.set_size_request(-1, 18)
+        box.pack_start(bar, False, False, 0)
+    return box
+
+
+def about_page(win):
+    box = page_box("about")
+    logo = nc.icon("logo", 128)
+    logo.set_halign(Gtk.Align.START)
+    box.pack_start(logo, False, False, 0)
+    box.pack_start(label("Nuru OS " + nc.VERSION, "title"), False, False, 0)
+    box.pack_start(label(nc.T("tagline")), False, False, 0)
+    mem = ""
+    try:
+        with open("/proc/meminfo") as f:
+            kb = int(f.readline().split()[1])
+        mem = "%.1f GB RAM" % (kb / 1024 / 1024)
+    except (OSError, ValueError, IndexError):
+        pass
+    model = ""
+    try:
+        with open("/proc/device-tree/model") as f:
+            model = f.read().strip("\x00\n")
+    except OSError:
+        model = platform.machine()
+    for line in (model, "Linux " + platform.release(), mem):
+        if line:
+            box.pack_start(label(line, "video-title"), False, False, 0)
+    return box
+
+
+def install_page(win):
+    box = page_box("install")
+    box.pack_start(label(nc.T("install_help")), False, False, 0)
+    b = button(nc.T("install_btn"), "big-button")
+    b.get_style_context().add_class("danger")
+    b.connect("clicked", lambda _b: nc.spawn(["foot", "-e", "sudo", "nuru-install"]))
+    box.pack_start(b, False, False, 0)
+    return box
+
+
+PAGES = [("wifi", "wifi", wifi_page), ("display", "display", display_page),
+         ("sound", "sound", sound_page), ("language", "language", language_page),
+         ("updates", "update", updates_page), ("storage", "storage", storage_page),
+         ("about", "info", about_page), ("install", "install", install_page)]
+
+
+class SettingsWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Nuru Settings")
+        self.set_default_size(1366, 720)
+        paned = Gtk.Box()
+        self.add(paned)
+        side = Gtk.ListBox()
+        side.get_style_context().add_class("sidebar")
+        side.set_size_request(300, -1)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.built = {}
+        for key, icon_name, _fn in PAGES:
+            row = Gtk.Box(spacing=14)
+            row.pack_start(nc.icon(icon_name, 28), False, False, 0)
+            row.pack_start(Gtk.Label(label=nc.T(key), xalign=0), True, True, 0)
+            side.add(row)
+        side.connect("row-selected", self.on_row)
+        paned.pack_start(side, False, False, 0)
+        paned.pack_start(self.stack, True, True, 0)
+        side.select_row(side.get_row_at_index(0))
+
+    def on_row(self, _lb, row):
+        if row is None:
+            return
+        key, _icon, fn = PAGES[row.get_index()]
+        if key not in self.built:
+            page = fn(self)
+            self.built[key] = page
+            self.stack.add_named(page, key)
+            page.show_all()
+        self.stack.set_visible_child_name(key)
+
+
+def main():
+    GLib.set_prgname("nuru-settings")
+    nc.apply_theme()
+    win = SettingsWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

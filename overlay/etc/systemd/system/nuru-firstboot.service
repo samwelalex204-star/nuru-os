@@ -1,0 +1,13 @@
+[Unit]
+Description=Nuru OS first boot (grow system partition)
+After=local-fs.target
+ConditionPathExists=!/var/lib/nuru/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nuru/firstboot.sh
+ExecStartPost=/bin/sh -c 'mkdir -p /var/lib/nuru && touch /var/lib/nuru/firstboot-done'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

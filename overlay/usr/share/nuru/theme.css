@@ -1,0 +1,102 @@
+/* Nuru OS theme: dark, warm gold accent, large touch targets */
+@define-color nuru_bg #0E1116;
+@define-color nuru_panel #161B22;
+@define-color nuru_card #1C232D;
+@define-color nuru_text #F2F4F7;
+@define-color nuru_muted #9AA4B2;
+@define-color nuru_gold #F5A623;
+
+* { font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
+
+window, .nuru-window { background-color: @nuru_bg; color: @nuru_text; }
+
+/* ---------- home screen ---------- */
+.home { background-image: url("wallpaper.png"); background-size: cover; background-position: center; }
+.home-clock { font-size: 64px; font-weight: 300; color: @nuru_text; }
+.home-date { font-size: 20px; color: @nuru_muted; }
+.home-greeting { font-size: 22px; font-weight: 600; color: @nuru_gold; }
+
+.tile {
+  border-radius: 18px;
+  padding: 0;
+  border: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background-image: none;
+}
+.tile:hover { opacity: 0.92; }
+.tile:active { opacity: 0.75; }
+.tile-label { font-size: 20px; font-weight: 600; color: #FFFFFF; }
+
+/* ---------- status bar ---------- */
+.bar { background-color: rgba(14, 17, 22, 0.96); border-bottom: 1px solid #232A34; }
+.bar-button {
+  background-image: none; background-color: transparent; border: none;
+  border-radius: 10px; min-width: 44px; min-height: 36px; padding: 0 8px;
+  color: @nuru_text; font-size: 15px;
+}
+.bar-button:hover { background-color: #232A34; }
+.bar-clock { font-size: 16px; font-weight: 600; }
+.bar-status { font-size: 14px; color: @nuru_muted; }
+.logo-text { font-size: 17px; font-weight: 700; color: @nuru_gold; letter-spacing: 1px; }
+
+/* ---------- shared widgets ---------- */
+.title { font-size: 26px; font-weight: 700; }
+.subtitle { font-size: 16px; color: @nuru_muted; }
+.card { background-color: @nuru_card; border-radius: 14px; padding: 14px; }
+.big-button {
+  background-image: none; background-color: @nuru_gold; color: #1A1300;
+  border: none; border-radius: 12px; min-height: 48px; padding: 0 22px;
+  font-size: 17px; font-weight: 700;
+}
+.big-button:hover { background-color: #FFB739; }
+.flat-button {
+  background-image: none; background-color: @nuru_card; color: @nuru_text;
+  border: 1px solid #2A3340; border-radius: 12px; min-height: 44px; padding: 0 16px;
+  font-size: 16px;
+}
+.chip {
+  background-image: none; background-color: @nuru_card; color: @nuru_text;
+  border: 1px solid #2A3340; border-radius: 22px; min-height: 40px; padding: 0 18px;
+  font-size: 15px;
+}
+.chip:checked, .chip.active { background-color: @nuru_gold; color: #1A1300; }
+entry {
+  min-height: 48px; font-size: 18px; border-radius: 12px; padding: 0 14px;
+  background-color: @nuru_card; color: @nuru_text; border: 1px solid #2A3340;
+}
+.danger { background-color: #C62828; color: #FFFFFF; }
+
+/* ---------- Nuru Tube ---------- */
+.video-card { background-color: @nuru_card; border-radius: 14px; }
+.video-card:hover { background-color: #242D39; }
+.video-title { font-size: 15px; font-weight: 600; color: @nuru_text; }
+.video-meta { font-size: 13px; color: @nuru_muted; }
+.status-line { font-size: 16px; color: @nuru_muted; }
+
+/* ---------- Settings ---------- */
+.sidebar { background-color: @nuru_panel; }
+.sidebar row { padding: 14px 18px; font-size: 17px; }
+.sidebar row:selected { background-color: #2A2210; color: @nuru_gold; }
+scale trough { min-height: 10px; border-radius: 5px; }
+scale slider { min-width: 30px; min-height: 30px; }
+
+/* ---------- robustness: look the same with or without a dark GTK theme ---------- */
+button { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; outline-color: transparent; }
+.bar-button, .bar-button:focus, .bar-button:active { border: none; box-shadow: none; }
+button.video-card, button.video-card:focus, button.video-card:active { background-color: @nuru_card; border: none; color: @nuru_text; }
+button.video-card:hover { background-color: #242D39; }
+.video-card image { background-color: #11161D; border-radius: 14px 14px 0 0; }
+list, row, .sidebar { background-color: @nuru_panel; color: @nuru_text; }
+.card list, .card row, list.card { background-color: @nuru_card; }
+row label { color: @nuru_text; }
+row:selected label { color: @nuru_gold; }
+combobox button, combobox button:hover { background-color: @nuru_card; color: @nuru_text; border: 1px solid #2A3340; border-radius: 12px; min-height: 44px; }
+popover, popover.background, menu { background-color: @nuru_panel; color: @nuru_text; border: 1px solid #2A3340; }
+menuitem { color: @nuru_text; padding: 10px 16px; }
+menuitem:hover { background-color: #2A2210; }
+radiobutton, radiobutton label, checkbutton label { color: @nuru_text; }
+levelbar block.filled { background-color: @nuru_gold; }
+levelbar block.empty { background-color: #2A3340; }
+scale highlight { background-color: @nuru_gold; }
+scale trough { background-color: #2A3340; }
+dialog, messagedialog { background-color: @nuru_panel; color: @nuru_text; }

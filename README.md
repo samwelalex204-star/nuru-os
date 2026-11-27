@@ -1,0 +1,50 @@
+# Nuru OS
+
+Our own touch operating system for the **Microsoft Surface RT** (Tegra 3, 2 GB RAM, Windows RT 8.1).
+*Nuru* means "light" in Swahili.
+
+- **Nuru Shell**: a home screen of big touch tiles and a top bar (Home, open apps, close, keyboard, Wi-Fi, battery, power)
+- **Nuru Tube**: a light YouTube app. Search, then play in mpv at 240p to 720p, preferring H.264
+- **Nuru Settings**: Wi-Fi, brightness, volume, English / Kiswahili, YouTube engine update, storage, about, install to tablet
+- Browser (Chromium or Firefox ESR), music (Audacious), files (Thunar), photos (Ristretto), terminal (foot)
+
+Under the hood: Open Surface RT's Linux kernel (grate-linux) and Debian 13 (armhf), with the labwc Wayland compositor using software rendering.
+
+## Get the image
+
+Each push to `main` makes GitHub Actions build the image. When it finishes, download `nuru-os.img.xz` from **Releases**. The build takes about 1 to 2 hours.
+
+## Install on the tablet (one 8 GB flash drive)
+
+1. **Back up Windows RT.** On the tablet, create a recovery drive on the flash drive, then copy all its files to a folder on your PC. To restore later, copy that folder onto any FAT32 flash drive.
+2. **Unlock.** Turn off Secure Boot with Yahallo, following the Open Surface RT guide: https://open-rt.gitbook.io/open-surfacert
+3. **Write Nuru OS.** On your PC, write `nuru-os.img.xz` to the flash drive with [balenaEtcher](https://etcher.balena.io/) or Rufus. Etcher reads `.xz` directly.
+4. **Boot.** Plug the flash drive into the tablet. Hold **Volume Down**, press **Power**, and let go when the Surface logo appears. The tablet boots from USB.
+5. **First start.** The first boot grows the system to fill the drive, so it takes longer. Log in as `nuru`, password `nuru`. Connect Wi-Fi in Settings.
+6. **Optional: install to the tablet.** Settings → *Install to tablet* copies Nuru OS onto the internal storage. **This erases Windows RT.**
+
+If the tablet doesn't start GRUB, see `README.txt` on the flash drive for the UEFI Shell fallback.
+
+## Build it yourself (Ubuntu or WSL2 on Windows)
+
+```bash
+build/build-all.sh          # kernel, then root filesystem + image (needs sudo and internet)
+# result: out/nuru-os.img.xz
+```
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `overlay/` | Files copied into the system: Nuru apps (`usr/share/nuru`), launchers, session and config |
+| `build/kernel.sh` | Builds the Surface RT kernel + device tree + modules |
+| `build/nuru-kernel.config` | Kernel options Nuru adds (EFI boot, zram, Wi-Fi, systemd needs) |
+| `build/image.sh` | Builds Debian armhf, adds Nuru, makes the bootable GPT image |
+| `build/boot/` | GRUB menu, UEFI Shell fallback script, drive README |
+| `tools/make_assets.py` | Regenerates icons, logo and wallpaper |
+
+## Known limits
+
+- Bluetooth, microphones and cameras don't work yet on Linux for this tablet.
+- Booting through UEFI uses one CPU core, so expect 360p video. Faster APX boot is a later phase.
+- The kernel and device tree come from the Open Surface RT community tree, which hasn't been tested on every Surface RT.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Update the YouTube engine (yt-dlp + its JavaScript helper). YouTube changes often.
+set -e
+/opt/nuru/venv/bin/pip install --upgrade --no-cache-dir yt-dlp yt-dlp-ejs

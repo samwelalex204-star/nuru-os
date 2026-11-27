@@ -1,0 +1,5 @@
+#!/bin/sh
+# Restart the home screen and bar (used after changing language).
+pkill -f /usr/share/nuru/nuru_shell.py
+sleep 1
+exec nuru-shell
