@@ -81,6 +81,8 @@ umount_chroot() {
 trap umount_chroot EXIT
 in_chroot() { chroot "$RFS" /usr/bin/env DEBIAN_FRONTEND=noninteractive LC_ALL=C "$@"; }
 mount_chroot
+# mmdebstrap empties the package lists when it finishes; fetch them again.
+in_chroot apt-get update -q
 
 log "Optional packages"
 MISSING=()
@@ -154,6 +156,12 @@ in_chroot grub-mkstandalone -O arm-efi -o /tmp/bootarm.efi \
   --modules="part_gpt part_msdos fat ext2 normal configfile linux fdt echo test" \
   "boot/grub/grub.cfg=/tmp/grub-embed.cfg"
 cp "$RFS/tmp/bootarm.efi" "$OUT/bootarm.efi"
+
+log "Installed package check"
+for pkg in labwc mpv libreoffice-writer libreoffice-calc libreoffice-impress evince thunar \
+           network-manager pipewire grub-efi-arm-bin "${OPTIONAL_PACKAGES[@]}" chromium firefox-esr; do
+  printf '  %-28s %s\n' "$pkg" "$(in_chroot dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null || echo MISSING)"
+done
 
 log "Cleaning up"
 in_chroot apt-get clean

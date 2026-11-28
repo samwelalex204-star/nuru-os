@@ -19,7 +19,14 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - name: Reuse kernel if its recipe has not changed
+        id: kcache
+        uses: actions/cache@v4
+        with:
+          path: out/kernel
+          key: kernel-${{ hashFiles('build/kernel.sh', 'build/nuru-kernel.config') }}
       - name: Build Surface RT kernel
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: build/kernel.sh
       - uses: actions/upload-artifact@v4
         with:
