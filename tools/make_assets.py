@@ -30,6 +30,8 @@ ICONS = {
  "update": f'<path d="M38 18 a15 15 0 1 0 1 10" {S}/><path d="M39 8 V18 H29" {S}/>',
  "storage": f'<ellipse cx="24" cy="12" rx="15" ry="5" {S}/><path d="M9 12 V36 a15 5 0 0 0 30 0 V12 M9 24 a15 5 0 0 0 30 0" {S}/>',
  "info": f'<circle cx="24" cy="24" r="18" {S}/><path d="M24 22 V34" {S}/><circle cx="24" cy="15" r="2" fill="#FFFFFF"/>',
+ "doc": f'<path d="M12 5 H29 L37 13 V43 H12 Z" {S}/><path d="M29 5 V13 H37 M17 21 H32 M17 27 H32 M17 33 H27" {S}/>',
+ "sheet": f'<rect x="7" y="8" width="34" height="32" rx="4" {S}/><path d="M7 18 H41 M7 28 H41 M19 8 V40 M30 8 V40" {S}/>',
  "install": f'<path d="M24 6 V28 M15 20 L24 29 L33 20" {S}/><rect x="7" y="32" width="34" height="10" rx="3" {S}/>',
 }
 for name, body in ICONS.items():

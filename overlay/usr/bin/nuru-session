@@ -9,5 +9,7 @@ export GDK_BACKEND=wayland
 export MOZ_ENABLE_WAYLAND=1
 export NO_AT_BRIDGE=1
 export GTK_THEME=Adwaita:dark
-mkdir -p "$HOME/Videos" "$HOME/Music" "$HOME/Pictures" "$HOME/Downloads"
+export SAL_USE_VCLPLUGIN=gtk3   # LibreOffice: native Wayland
+export SAL_DISABLEGL=1
+mkdir -p "$HOME/Videos" "$HOME/Music" "$HOME/Pictures" "$HOME/Downloads" "$HOME/Documents"
 exec labwc

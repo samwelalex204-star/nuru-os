@@ -38,10 +38,16 @@ CORE_PACKAGES=(
   mpv python3-venv python3-pip python3-requests python3-certifi
   thunar ristretto audacious
   grub-efi-arm-bin grub-common
+  # Documents: Word / Excel / PowerPoint (LibreOffice), PDF, text, archives
+  libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3
+  evince mousepad xarchiver unzip zip
+  shared-mime-info desktop-file-utils xdg-utils
+  # Fonts that match Microsoft Office layouts (Arial/Times/Courier, Calibri, Cambria)
+  fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea
 )
 # Tried one by one; the image still builds if one is missing from the archive.
 OPTIONAL_PACKAGES=(
-  gir1.2-gtklayershell-0.1 wlrctl wvkbd quickjs firmware-misc-nonfree
+  gir1.2-gtklayershell-0.1 wlrctl wvkbd quickjs firmware-misc-nonfree 7zip
 )
 
 log "Creating Debian $SUITE armhf root filesystem (slow: runs under emulation)"
@@ -127,6 +133,9 @@ if ! in_chroot sh -c 'command -v qjs' >/dev/null; then
   echo "WARNING: quickjs missing; YouTube may fail. Removing the --js-runtimes setting."
   : > "$RFS/etc/yt-dlp.conf"
 fi
+
+in_chroot update-desktop-database -q /usr/share/applications || true
+in_chroot update-mime-database /usr/share/mime || true
 
 log "Services"
 in_chroot systemctl enable NetworkManager systemd-timesyncd zramswap || true

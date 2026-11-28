@@ -6,6 +6,8 @@ Our own touch operating system for the **Microsoft Surface RT** (Tegra 3, 2 GB R
 - **Nuru Shell**: a home screen of big touch tiles and a top bar (Home, open apps, close, keyboard, Wi-Fi, battery, power)
 - **Nuru Tube**: a light YouTube app. Search, then play in mpv at 240p to 720p, preferring H.264
 - **Nuru Settings**: Wi-Fi, brightness, volume, English / Kiswahili, YouTube engine update, storage, about, install to tablet
+- **Documents**: LibreOffice opens and saves Word (.docx/.doc), Excel (.xlsx/.xls/.csv) and PowerPoint (.pptx/.ppt) files, saving in Microsoft formats by default. Includes fonts that match Office layouts
+- PDF viewer (Evince), text editor (Mousepad), zip/rar/7z archives (Xarchiver)
 - Browser (Chromium or Firefox ESR), music (Audacious), files (Thunar), photos (Ristretto), terminal (foot)
 
 Under the hood: Open Surface RT's Linux kernel (grate-linux) and Debian 13 (armhf), with the labwc Wayland compositor using software rendering.

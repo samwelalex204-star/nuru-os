@@ -98,8 +98,8 @@ class HomeWindow(Gtk.Window):
 
         grid = Gtk.FlowBox()
         grid.set_selection_mode(Gtk.SelectionMode.NONE)
-        grid.set_max_children_per_line(4)
-        grid.set_min_children_per_line(4)
+        grid.set_max_children_per_line(5)
+        grid.set_min_children_per_line(5)
         grid.set_row_spacing(22)
         grid.set_column_spacing(22)
         grid.set_homogeneous(True)
@@ -115,7 +115,7 @@ class HomeWindow(Gtk.Window):
         _id, label_key, icon_name, color, _cmd, _app_id = app
         btn = Gtk.Button()
         btn.get_style_context().add_class("tile")
-        btn.set_size_request(250, 150)
+        btn.set_size_request(216, 140)
         css = Gtk.CssProvider()
         css.load_from_data(("button { background-color: %s; }" % color).encode())
         btn.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)

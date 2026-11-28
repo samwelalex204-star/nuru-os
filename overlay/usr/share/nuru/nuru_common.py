@@ -47,6 +47,8 @@ STRINGS = {
     "photos": ("Photos", "Picha"),
     "files": ("Files", "Faili"),
     "settings": ("Settings", "Mipangilio"),
+    "documents": ("Documents", "Nyaraka"),
+    "sheets": ("Spreadsheets", "Majedwali"),
     "terminal": ("Terminal", "Terminal"),
     "home": ("Home", "Nyumbani"),
     "apps_open": ("Open apps", "Programu zilizo wazi"),
@@ -172,6 +174,9 @@ def app_list():
         ("photos", "photos", "image", "#F4511E",
          ["ristretto", os.path.join(home, "Pictures")], "ristretto"),
         ("files", "files", "folder", "#6D4C41", ["thunar", home], "thunar"),
+        ("documents", "documents", "doc", "#1565C0", ["libreoffice", "--writer"],
+         "libreoffice-writer"),
+        ("sheets", "sheets", "sheet", "#2E7D32", ["libreoffice", "--calc"], "libreoffice-calc"),
         ("settings", "settings", "gear", "#546E7A", ["nuru-settings"], "nuru-settings"),
         ("terminal", "terminal", "terminal", "#37474F", ["foot"], "foot"),
     ]
