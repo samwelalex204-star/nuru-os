@@ -50,7 +50,7 @@ CORE_PACKAGES=(
 OPTIONAL_PACKAGES=(
   gir1.2-gtklayershell-0.1 wlrctl wvkbd quickjs firmware-misc-nonfree 7zip
   galculator grim wlr-randr swayidle mako-notifier libnotify-bin lisgd squeekboard
-  claws-mail plymouth
+  claws-mail plymouth iw
 )
 
 log "Creating Debian $SUITE armhf root filesystem (slow: runs under emulation)"
@@ -175,11 +175,20 @@ rm -rf "$RFS"/var/lib/apt/lists/* "$RFS"/tmp/* "$RFS"/var/cache/apt/*.bin
 rm -f "$RFS/var/lib/dbus/machine-id"
 echo "nameserver 1.1.1.1" > "$RFS/etc/resolv.conf"
 {
+  echo "BUILD=\"${NURU_BUILD:-0}\""
   echo "BUILD_DATE=\"$(date -u +%Y-%m-%d)\""
   echo "KERNEL=\"$KREL\""
   echo "BROWSER=\"$BROWSER\""
   echo "MISSING_PACKAGES=\"${MISSING[*]:-}\""
 } >> "$RFS/etc/nuru-release"
+cp "$RFS/etc/nuru-release" "$OUT/nuru-release"
+# Everything that should be installed, for online updates to add new packages later
+printf '%s\n' "${CORE_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}" > "$OUT/packages.txt"
+[ "$BROWSER" != none ] && echo "$BROWSER" >> "$OUT/packages.txt"
+grep -v '^#' "$OUT/packages.txt" | grep . > "$OUT/packages.tmp" && mv "$OUT/packages.tmp" "$OUT/packages.txt"
+# Kernel fingerprint, so online updates only replace the kernel when it really changed
+mkdir -p "$RFS/usr/lib/nuru"
+cat "$KERNEL/zImage" "$KERNEL/$DTB" | sha256sum | cut -d' ' -f1 > "$RFS/usr/lib/nuru/kernel.sha256"
 umount_chroot
 trap - EXIT
 

@@ -3,3 +3,7 @@ nuru ALL=(ALL:ALL) ALL
 nuru ALL=(root) NOPASSWD: /usr/bin/nuru-system-update
 # Nuru Store can install/remove its listed apps without asking for the password
 nuru ALL=(root) NOPASSWD: /usr/bin/nuru-store-helper
+# Settings → Wi-Fi → Restart Wi-Fi
+nuru ALL=(root) NOPASSWD: /usr/bin/nuru-wifi-reset
+# Settings → Updates → Nuru OS updates
+nuru ALL=(root) NOPASSWD: /usr/bin/nuru-os-update

@@ -72,7 +72,9 @@ jobs:
           name: uefishell
           path: out/uefishell
       - name: Build root filesystem and USB image
-        run: sudo build/image.sh
+        run: sudo NURU_BUILD=${{ github.run_number }} build/image.sh
+      - name: Build online update package
+        run: sudo build/bundle.sh
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,9 +86,12 @@ jobs:
             echo "Download nuru-os.img.xz and write it to an 8 GB (or larger) USB drive with balenaEtcher or Rufus."
             echo "Secure Boot must be turned off on the tablet first (Yahallo). Login: nuru / nuru."
             echo
+            echo "Already running Nuru OS? Update online instead: Settings → Updates → Nuru OS updates."
+            echo
             echo '```'
             cat out/rootfs/etc/nuru-release
             echo '```'
           } > notes.md
           gh release create "$TAG" out/nuru-os.img.xz out/nuru-os.img.xz.sha256 \
+            out/nuru-update.tar.gz out/nuru-update.tar.gz.sha256 \
             --title "Nuru OS 1.0 (build ${{ github.run_number }})" --notes-file notes.md

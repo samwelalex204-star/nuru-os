@@ -8,6 +8,8 @@ Our own touch operating system for the **Microsoft Surface RT** (Tegra 3, 2 GB R
 - **Quick settings** (tap Wi-Fi/battery in the bar): brightness, volume, Wi-Fi, rotate, screenshot, keyboard, wallpaper, screen off
 - **8 wallpapers**, or use your own photo
 - **PIN lock screen** (Settings → Security) at start-up, on screen wake, and from the power menu; change the account password there too
+- **Online Nuru OS updates** (Settings → Updates): new Nuru builds download and install over Wi-Fi (apps, settings, kernel, new packages), with no reflashing
+- **Wi-Fi fixes**: Marvell deep sleep and power save off, endless auto-reconnect, a watchdog that restarts the stalled driver, and a Restart Wi-Fi button
 - **System updates** (Settings → Updates): check and install Debian security and app updates, with live progress
 - **Edge swipes**: up from the bottom = Home, down from the top = quick settings, from the left = next app, from the right = open apps
 - **Clock**: alarms (they ring even when the app is closed, with snooze), timer and stopwatch
@@ -42,6 +44,14 @@ Each push to `main` makes GitHub Actions build the image. When it finishes, down
 6. **Optional: install to the tablet.** Settings → *Install to tablet* copies Nuru OS onto the internal storage. **This erases Windows RT.**
 
 The drive uses an MBR partition table with an active FAT32 boot partition, which the Surface RT firmware requires.
+
+## Update a tablet that already runs Nuru OS
+
+Settings → Updates → **Check for Nuru updates**. Tablets on build 6 or older need this command once in Terminal; after that, use Settings:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/samwelalex204-star/nuru-os/main/overlay/usr/bin/nuru-os-update -o /tmp/nuru-os-update && sudo bash /tmp/nuru-os-update install
+```
 
 ## Build it yourself (Ubuntu or WSL2 on Windows)
 

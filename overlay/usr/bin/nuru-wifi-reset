@@ -1,0 +1,14 @@
+#!/bin/sh
+# Restart the Surface RT Wi-Fi chip and its driver (fixes "no networks found").
+# Allowed without a password for the nuru user (see /etc/sudoers.d/nuru).
+echo "Restarting Wi-Fi…"
+nmcli radio wifi off 2>/dev/null
+modprobe -r mwifiex_sdio mwifiex 2>/dev/null
+sleep 2
+modprobe mwifiex_sdio
+sleep 6
+nmcli radio wifi on 2>/dev/null
+sleep 4
+nmcli device wifi rescan 2>/dev/null || true
+logger -t nuru-wifi "Wi-Fi driver restarted"
+echo "Done."

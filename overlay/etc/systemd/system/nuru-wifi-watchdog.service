@@ -1,0 +1,12 @@
+[Unit]
+Description=Nuru OS Wi-Fi watchdog (restarts the stalled Surface RT Wi-Fi driver)
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+ExecStart=/usr/lib/nuru/wifi-watchdog.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

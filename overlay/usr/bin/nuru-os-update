@@ -1,0 +1,156 @@
+#!/bin/bash
+# Nuru OS online updates: download the newest Nuru build from GitHub and apply it in place
+# (apps, settings, kernel, new packages). No reflashing needed.
+#
+#   nuru-os-update check     -> prints CURRENT=<n> LATEST=<n> TAG=<tag>
+#   nuru-os-update install   -> downloads and applies the newest build, prints RESTART=1
+#
+# Runs as root (Settings uses: sudo -n /usr/bin/nuru-os-update ...).
+set -euo pipefail
+REPO="${NURU_REPO:-samwelalex204-star/nuru-os}"
+WORK=/var/cache/nuru-update
+RELEASE_FILE=/etc/nuru-release
+USER_NAME=nuru
+USER_HOME=/home/nuru
+# User files that come from Nuru (refreshed on update). Your own settings are never touched.
+MANAGED_USER_FILES=".profile .config/labwc/rc.xml .config/labwc/autostart .config/labwc/environment
+.config/labwc/menu.xml .config/mako/config .config/gtk-3.0/settings.ini .config/foot/foot.ini
+.config/mimeapps.list"
+
+# This script replaces itself during an update, so run from a private copy.
+if [ "${NURU_UPDATE_COPY:-}" != "1" ]; then
+  tmp="$(mktemp /tmp/nuru-os-update.XXXXXX)"
+  cp "$0" "$tmp"
+  NURU_UPDATE_COPY=1 exec bash "$tmp" "$@"
+fi
+
+current_build() {
+  sed -n 's/^BUILD="\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' "$RELEASE_FILE" 2>/dev/null | tail -n1 | grep . || echo 0
+}
+
+latest_tag() {
+  curl -fsSL --retry 2 "https://api.github.com/repos/$REPO/releases/latest" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])'
+}
+
+build_of() { echo "$1" | sed -n 's/.*build\([0-9]*\).*/\1/p'; }
+
+do_check() {
+  local tag
+  tag="$(latest_tag)"
+  echo "CURRENT=$(current_build)"
+  echo "LATEST=$(build_of "$tag")"
+  echo "TAG=$tag"
+}
+
+do_install() {
+  local tag latest cur
+  tag="$(latest_tag)"
+  latest="$(build_of "$tag")"
+  cur="$(current_build)"
+  echo "Nuru OS build $cur -> build $latest"
+  if [ "$latest" -le "$cur" ] && [ "${1:-}" != "--force" ]; then
+    echo "Already up to date."
+    echo "RESTART=0"
+    return 0
+  fi
+
+  rm -rf "$WORK"
+  mkdir -p "$WORK"
+  cd "$WORK"
+  echo "Downloading update…"
+  base="https://github.com/$REPO/releases/download/$tag"
+  curl -fL --retry 3 -o nuru-update.tar.gz "$base/nuru-update.tar.gz"
+  curl -fsSL --retry 3 -o nuru-update.tar.gz.sha256 "$base/nuru-update.tar.gz.sha256"
+  sha256sum -c nuru-update.tar.gz.sha256
+  tar -xzf nuru-update.tar.gz
+  U="$WORK/update"
+
+  echo "Installing new packages (if any)…"
+  if [ -s "$U/packages.txt" ]; then
+    missing=""
+    while read -r p; do
+      [ -n "$p" ] || continue
+      dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" || missing="$missing $p"
+    done < "$U/packages.txt"
+    if [ -n "$missing" ]; then
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -q || true
+      for p in $missing; do
+        apt-get install -y -q --no-install-recommends "$p" || echo "  (could not install $p)"
+      done
+      apt-get clean
+    fi
+  fi
+
+  echo "Updating Nuru apps and settings…"
+  # sudoers files are only installed after a syntax check, so sudo can never break.
+  rsync -a --exclude 'etc/sudoers.d/' "$U/overlay/" /
+  for f in "$U"/overlay/etc/sudoers.d/*; do
+    [ -f "$f" ] || continue
+    if visudo -cf "$f" >/dev/null; then
+      install -m 440 "$f" "/etc/sudoers.d/$(basename "$f")"
+    else
+      echo "  skipped invalid $(basename "$f")"
+    fi
+  done
+  for rel in $MANAGED_USER_FILES; do
+    if [ -f "/etc/skel/$rel" ] && [ -d "$USER_HOME" ]; then
+      mkdir -p "$(dirname "$USER_HOME/$rel")"
+      cp "/etc/skel/$rel" "$USER_HOME/$rel"
+      chown -R "$USER_NAME:$USER_NAME" "$(dirname "$USER_HOME/$rel")"
+      chown "$USER_NAME:$USER_NAME" "$USER_HOME/$rel"
+    fi
+  done
+
+  echo "Checking the kernel…"
+  new_sha="$(cat "$U/kernel/zImage" "$U/kernel/"*.dtb | sha256sum | cut -d' ' -f1)"
+  old_sha="$(cat /usr/lib/nuru/kernel.sha256 2>/dev/null || true)"
+  if [ "$new_sha" != "$old_sha" ]; then
+    boot_dev="$(blkid -L NURUBOOT || true)"
+    if [ -n "$boot_dev" ]; then
+      mnt="$(mktemp -d)"
+      mount "$boot_dev" "$mnt"
+      cp "$mnt/zImage" "$mnt/zImage.prev" 2>/dev/null || true
+      cp "$U/kernel/zImage" "$mnt/zImage"
+      cp "$U/kernel/"*.dtb "$mnt/"
+      sync
+      umount "$mnt"
+      rmdir "$mnt"
+      rel="$(cat "$U/kernel/release")"
+      rm -rf "/usr/lib/modules/$rel"
+      cp -a "$U/kernel/modules/lib/modules/$rel" /usr/lib/modules/
+      depmod -a "$rel"
+      echo "$new_sha" > /usr/lib/nuru/kernel.sha256
+      echo "  kernel updated to $rel"
+    else
+      echo "  boot partition not found; kernel left as it is"
+    fi
+  else
+    echo "  kernel unchanged"
+  fi
+
+  echo "Finishing…"
+  systemctl daemon-reload || true
+  for unit in "$U"/overlay/etc/systemd/system/multi-user.target.wants/*; do
+    [ -e "$unit" ] && systemctl enable "$(basename "$unit")" 2>/dev/null || true
+  done
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+  update-desktop-database -q /usr/share/applications 2>/dev/null || true
+  command -v plymouth-set-default-theme >/dev/null && plymouth-set-default-theme nuru 2>/dev/null || true
+  sysctl --system >/dev/null 2>&1 || true
+  udevadm control --reload 2>/dev/null || true
+  chown -R "$USER_NAME:$USER_NAME" /opt/nuru/venv 2>/dev/null || true
+
+  # Record the new build number (the overlay just replaced /etc/nuru-release)
+  cp "$U/nuru-release" "$RELEASE_FILE"
+  rm -rf "$WORK"
+  echo "Nuru OS is now build $latest."
+  echo "RESTART=1"
+}
+
+case "${1:-}" in
+  check) do_check ;;
+  install) do_install "${2:-}" ;;
+  *) echo "usage: nuru-os-update check|install" >&2; exit 2 ;;
+esac

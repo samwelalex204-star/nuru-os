@@ -56,7 +56,15 @@ def wifi_page(win):
     listbox = Gtk.ListBox()
     listbox.get_style_context().add_class("card")
     scan = button(nc.T("scan"), "big-button")
-    box.pack_start(scan, False, False, 0)
+    reset = button(nc.L("Restart Wi-Fi", "Washa upya Wi-Fi"), "flat-button")
+    btns = Gtk.Box(spacing=12)
+    btns.pack_start(scan, False, False, 0)
+    btns.pack_start(reset, False, False, 0)
+    box.pack_start(btns, False, False, 0)
+    box.pack_start(label(nc.L("No networks showing? Tap Restart Wi-Fi. Nuru also does this by itself "
+                              "when the Wi-Fi chip stops responding.",
+                              "Mitandao haionekani? Bonyeza Washa upya Wi-Fi. Nuru pia hufanya hivi "
+                              "yenyewe chipu ya Wi-Fi ikiacha kufanya kazi."), "video-meta"), False, False, 0)
     sc = Gtk.ScrolledWindow()
     sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
     sc.add(listbox)
@@ -122,6 +130,13 @@ def wifi_page(win):
                                   "dev", "wifi", "list", "--rescan", "yes"], 40), show)
 
     scan.connect("clicked", refresh)
+
+    def do_reset(_b):
+        reset.set_sensitive(False)
+        status.set_text(nc.T("working"))
+        in_thread(lambda: nc.run(["sudo", "-n", "/usr/bin/nuru-wifi-reset"], 60),
+                  lambda r: (reset.set_sensitive(True), refresh()))
+    reset.connect("clicked", do_reset)
     GLib.idle_add(lambda: (refresh(), False)[1])
     return box
 
@@ -180,7 +195,81 @@ def language_page(win):
 def updates_page(win):
     box = page_box("updates")
 
+    nuru_info = {}
+
+    # --- Nuru OS updates (new Nuru builds, downloaded online)
+    L = nc.L
+    box.pack_start(label(L("Nuru OS", "Nuru OS"), "video-title"), False, False, 0)
+    release = {}
+    try:
+        with open("/etc/nuru-release") as f:
+            for ln in f:
+                if "=" in ln:
+                    k, v = ln.strip().split("=", 1)
+                    release[k] = v.strip('"')
+    except OSError:
+        pass
+    nuru_status = label(L("You have build ", "Una toleo ") + release.get("BUILD", "?"))
+    nrow = Gtk.Box(spacing=12)
+    ncheck = button(L("Check for Nuru updates", "Angalia masasisho ya Nuru"), "big-button")
+    ninstall = button("", "big-button")
+    nrestart = button(nc.T("restart"), "flat-button")
+    for w in (ninstall, nrestart):
+        w.set_no_show_all(True)
+    for w in (ncheck, ninstall, nrestart):
+        nrow.pack_start(w, False, False, 0)
+    box.pack_start(nrow, False, False, 0)
+    box.pack_start(nuru_status, False, False, 0)
+
+    def show(w):
+        w.set_no_show_all(False)
+        w.show_all()
+
+    def nuru_checked(code, _c):
+        ncheck.set_sensitive(True)
+        cur, new = nuru_info.get("CURRENT", "0"), nuru_info.get("LATEST", "")
+        if code != 0 or not new:
+            nuru_status.set_text(L("Could not reach the update server. Check Wi-Fi.",
+                                   "Imeshindwa kufikia seva ya masasisho. Angalia Wi-Fi."))
+        elif int(new) > int(cur or 0):
+            nuru_status.set_text(L("Build %s is available (you have build %s).",
+                                   "Toleo %s lipo (una toleo %s).") % (new, cur))
+            ninstall.set_label(L("Install build ", "Sakinisha toleo ") + new)
+            show(ninstall)
+        else:
+            nuru_status.set_text(nc.T("up_to_date"))
+        return False
+
+    def nuru_installed(code, _c):
+        ncheck.set_sensitive(True)
+        ninstall.hide()
+        if code == 0 and nuru_info.get("RESTART") == "1":
+            nuru_status.set_text(L("Update installed. Restart to finish.", "Sasisho limesakinishwa. Washa upya kumaliza."))
+            show(nrestart)
+        else:
+            nuru_status.set_text(nc.T("failed") if code != 0 else nc.T("up_to_date"))
+        return False
+
+    def nuru_check(_b):
+        ncheck.set_sensitive(False)
+        nuru_status.set_text(nc.T("working"))
+        run_streaming(["check"], nuru_checked, "/usr/bin/nuru-os-update")
+
+    def nuru_install(_b):
+        ncheck.set_sensitive(False)
+        ninstall.set_sensitive(False)
+        nuru_status.set_text(L("Downloading and installing… keep the charger in.",
+                               "Inapakua na kusakinisha… chomeka chaja."))
+        run_streaming(["install"], nuru_installed, "/usr/bin/nuru-os-update")
+    ncheck.connect("clicked", nuru_check)
+    ninstall.connect("clicked", nuru_install)
+    nrestart.connect("clicked", lambda b: subprocess.Popen(["systemctl", "reboot"]))
+    sep0 = Gtk.Separator()
+    sep0.set_margin_top(10)
+    box.pack_start(sep0, False, False, 0)
+
     # --- System updates (Debian security fixes and app updates)
+    box.pack_start(label(L("Debian system updates", "Masasisho ya mfumo wa Debian"), "video-title"), False, False, 0)
     box.pack_start(label(nc.T("updates_help")), False, False, 0)
     sys_status = label("")
     row = Gtk.Box(spacing=12)
@@ -205,7 +294,7 @@ def updates_page(win):
         log_view.scroll_to_iter(buf.get_end_iter(), 0, False, 0, 0)
         return False
 
-    def run_streaming(args, on_done):
+    def run_streaming(args, on_done, helper="/usr/bin/nuru-system-update"):
         log_scroll.set_no_show_all(False)
         log_scroll.show_all()
         log_view.get_buffer().set_text("")
@@ -213,11 +302,14 @@ def updates_page(win):
         def worker():
             count, code = None, 1
             try:
-                p = subprocess.Popen(["sudo", "-n", "/usr/bin/nuru-system-update"] + args,
+                p = subprocess.Popen(["sudo", "-n", helper] + args,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 for line in p.stdout:
                     if line.startswith("COUNT="):
                         count = int(line.split("=", 1)[1])
+                    elif "=" in line and line.split("=", 1)[0] in ("CURRENT", "LATEST", "RESTART"):
+                        k, v = line.strip().split("=", 1)
+                        nuru_info[k] = v
                     GLib.idle_add(append, line)
                 code = p.wait()
             except (OSError, ValueError) as e:

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Nuru OS: turn Wi-Fi power saving off every time a Wi-Fi link comes up.
+IFACE="$1"; ACTION="$2"
+case "$ACTION" in up|dhcp4-change)
+  command -v iw >/dev/null && iw dev "$IFACE" set power_save off 2>/dev/null ;;
+esac
+exit 0
