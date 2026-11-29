@@ -39,7 +39,8 @@
     </keybind>
     <keybind key="XF86MonBrightnessUp"><action name="Execute" command="brightnessctl set 10%+" /></keybind>
     <keybind key="XF86MonBrightnessDown"><action name="Execute" command="brightnessctl set 10%-" /></keybind>
-    <keybind key="XF86PowerOff"><action name="Execute" command="systemctl suspend" /></keybind>
+    <keybind key="XF86PowerOff"><action name="Execute" command="nuru-screen toggle" /></keybind>
+    <keybind key="Print"><action name="Execute" command="nuru-screenshot" /></keybind>
   </keyboard>
   <libinput>
     <device category="default"><tap>yes</tap><naturalScroll>no</naturalScroll></device>

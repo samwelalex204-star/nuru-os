@@ -1,0 +1,3 @@
+# Nuru OS: simplest I/O scheduler for USB sticks and eMMC (less CPU, lower latency)
+ACTION=="add|change", KERNEL=="sd[a-z]|mmcblk[0-9]", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]|mmcblk[0-9]", ATTR{queue/read_ahead_kb}="512"

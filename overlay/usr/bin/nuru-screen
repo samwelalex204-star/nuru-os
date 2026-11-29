@@ -1,0 +1,10 @@
+#!/bin/sh
+# Turn the screen backlight off/on (deep sleep does not work on the Surface RT).
+# Usage: nuru-screen off | on | toggle
+STATE="${XDG_RUNTIME_DIR:-/tmp}/nuru-screen-off"
+case "${1:-toggle}" in
+  off) [ -f "$STATE" ] || { brightnessctl -q -s; brightnessctl -q set 0; touch "$STATE"; } ;;
+  on) [ -f "$STATE" ] && { brightnessctl -q -r; rm -f "$STATE"; } ;;
+  toggle) if [ -f "$STATE" ]; then "$0" on; else "$0" off; fi ;;
+esac
+exit 0

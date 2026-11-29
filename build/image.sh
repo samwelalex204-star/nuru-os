@@ -49,6 +49,7 @@ CORE_PACKAGES=(
 # Tried one by one; the image still builds if one is missing from the archive.
 OPTIONAL_PACKAGES=(
   gir1.2-gtklayershell-0.1 wlrctl wvkbd quickjs firmware-misc-nonfree 7zip
+  galculator grim wlr-randr swayidle mako-notifier libnotify-bin
 )
 
 log "Creating Debian $SUITE armhf root filesystem (slow: runs under emulation)"
@@ -142,7 +143,11 @@ in_chroot update-mime-database /usr/share/mime || true
 
 log "Services"
 in_chroot systemctl enable NetworkManager systemd-timesyncd zramswap || true
-in_chroot systemctl disable apt-daily.timer apt-daily-upgrade.timer e2scrub_reap.service 2>/dev/null || true
+for unit in apt-daily.timer apt-daily-upgrade.timer e2scrub_reap.service e2scrub_all.timer \
+            NetworkManager-wait-online.service man-db.timer fstrim.timer; do
+  in_chroot systemctl disable "$unit" 2>/dev/null || true
+done
+in_chroot systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
 in_chroot systemctl set-default multi-user.target
 
 log "Kernel modules"

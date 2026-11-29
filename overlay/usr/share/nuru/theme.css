@@ -100,3 +100,18 @@ levelbar block.empty { background-color: #2A3340; }
 scale highlight { background-color: @nuru_gold; }
 scale trough { background-color: #2A3340; }
 dialog, messagedialog { background-color: @nuru_panel; color: @nuru_text; }
+
+/* ---------- build 4 additions ---------- */
+.home-clock, .home-date, .home-greeting { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); }
+.tile-label { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.battery-low { color: #FF5252; font-weight: 700; }
+.quick-tile {
+  background-image: none; background-color: @nuru_card; color: @nuru_text;
+  border: 1px solid #2A3340; border-radius: 14px; padding: 10px 6px; min-height: 64px;
+}
+.quick-tile:hover { background-color: #242D39; }
+.wall-choice { background-image: none; background-color: transparent; border: 3px solid transparent;
+  border-radius: 12px; padding: 2px; }
+.wall-choice.selected { border-color: @nuru_gold; }
+.panel { background-color: transparent; }
+.panel-card { background-color: #161B22; border: 1px solid #2A3340; border-radius: 16px; }

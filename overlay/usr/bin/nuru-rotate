@@ -1,0 +1,9 @@
+#!/bin/sh
+# Rotate the screen a quarter turn each time (normal -> 90 -> 180 -> 270).
+OUT="$(wlr-randr 2>/dev/null | awk 'NR==1{print $1}')"
+[ -n "$OUT" ] || exit 1
+CUR="$(wlr-randr 2>/dev/null | awk '/Transform:/{print $2; exit}')"
+case "$CUR" in
+  normal) NEXT=90 ;; 90) NEXT=180 ;; 180) NEXT=270 ;; *) NEXT=normal ;;
+esac
+exec wlr-randr --output "$OUT" --transform "$NEXT"

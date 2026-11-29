@@ -1,0 +1,12 @@
+[Unit]
+Description=Nuru OS performance settings
+DefaultDependencies=no
+After=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nuru/tune.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

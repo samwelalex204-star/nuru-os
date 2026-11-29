@@ -2,3 +2,7 @@
 nuru-shell >"$HOME/.cache/nuru-shell.log" 2>&1 &
 # On-screen keyboard, hidden until the keyboard button in the bar is tapped
 wvkbd-mobintl --hidden -L 300 >/dev/null 2>&1 &
+# Notifications (battery, screenshots)
+mako >/dev/null 2>&1 &
+# Turn the screen off after 3 minutes without touch; on again at the first touch
+swayidle -w timeout 180 'nuru-screen off' resume 'nuru-screen on' >/dev/null 2>&1 &

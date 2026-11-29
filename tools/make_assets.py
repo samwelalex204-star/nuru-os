@@ -32,6 +32,15 @@ ICONS = {
  "info": f'<circle cx="24" cy="24" r="18" {S}/><path d="M24 22 V34" {S}/><circle cx="24" cy="15" r="2" fill="#FFFFFF"/>',
  "doc": f'<path d="M12 5 H29 L37 13 V43 H12 Z" {S}/><path d="M29 5 V13 H37 M17 21 H32 M17 27 H32 M17 33 H27" {S}/>',
  "sheet": f'<rect x="7" y="8" width="34" height="32" rx="4" {S}/><path d="M7 18 H41 M7 28 H41 M19 8 V40 M30 8 V40" {S}/>',
+ "slides": f'<rect x="6" y="8" width="36" height="26" rx="3" {S}/><path d="M24 34 V41 M16 41 H32" {S}/><path d="M14 27 L20 20 L25 24 L33 15" {S}/>',
+ "notes": f'<path d="M10 6 H32 L38 12 V42 H10 Z" {S}/><path d="M16 18 H32 M16 25 H32 M16 32 H26" {S}/>',
+ "calc": f'<rect x="10" y="5" width="28" height="38" rx="4" {S}/><rect x="15" y="10" width="18" height="8" rx="1.5" {S}/><path d="M16 25 H18 M23 25 H25 M30 25 H32 M16 31 H18 M23 31 H25 M30 31 H32 M16 37 H18 M23 37 H25 M30 37 H32" {S}/>',
+ "brightness": f'<circle cx="24" cy="24" r="7" fill="#FFFFFF"/>' + "".join(
+     f'<path d="M{24+12*math.cos(a):.1f} {24+12*math.sin(a):.1f} L{24+17*math.cos(a):.1f} {24+17*math.sin(a):.1f}" {S}/>'
+     for a in [i*math.pi/4 for i in range(8)]),
+ "camera": f'<path d="M6 16 a3 3 0 0 1 3-3 H15 l3-4 H30 l3 4 H39 a3 3 0 0 1 3 3 V37 a3 3 0 0 1 -3 3 H9 a3 3 0 0 1 -3-3 Z" {S}/><circle cx="24" cy="26" r="7" {S}/>',
+ "rotate": f'<rect x="14" y="6" width="20" height="36" rx="3" {S}/><path d="M38 14 a16 16 0 0 1 2 18" {S}/><path d="M36 30 L40 33 L43 28" {S}/>',
+ "moon": f'<path d="M33 8 a17 17 0 1 0 7 26 a13 13 0 0 1 -7 -26 Z" {S}/>',
  "install": f'<path d="M24 6 V28 M15 20 L24 29 L33 20" {S}/><rect x="7" y="32" width="34" height="10" rx="3" {S}/>',
 }
 for name, body in ICONS.items():

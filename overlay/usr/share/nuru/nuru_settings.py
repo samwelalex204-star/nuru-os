@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Nuru Settings: Wi-Fi, display, sound, language, updates, storage, about, install."""
+import glob
 import os
 import platform
 import shutil
@@ -232,9 +233,81 @@ def about_page(win):
             model = f.read().strip("\x00\n")
     except OSError:
         model = platform.machine()
-    for line in (model, "Linux " + platform.release(), mem):
+    cores = os.cpu_count() or 1
+    mhz = ""
+    try:
+        with open("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq") as f:
+            mhz = " · %d MHz" % (int(f.read()) // 1000)
+    except (OSError, ValueError):
+        pass
+    cpu = "%s: %d %s%s" % (nc.T("cpu"), cores, nc.T("cores"), mhz)
+    for line in (model, cpu, "Linux " + platform.release(), mem):
         if line:
             box.pack_start(label(line, "video-title"), False, False, 0)
+    return box
+
+
+def wallpaper_page(win):
+    box = page_box("wallpaper")
+    flow = Gtk.FlowBox()
+    flow.set_selection_mode(Gtk.SelectionMode.NONE)
+    flow.set_max_children_per_line(4)
+    flow.set_row_spacing(12)
+    flow.set_column_spacing(12)
+    current = nc.wallpaper_path()
+    buttons = []
+
+    def choose(path, btn):
+        s = nc.load_settings()
+        s["wallpaper"] = path
+        nc.save_settings(s)
+        for b in buttons:
+            b.get_style_context().remove_class("selected")
+        if btn is not None:
+            btn.get_style_context().add_class("selected")
+
+    for thumb in sorted(glob.glob(os.path.join(nc.WALLPAPER_DIR, "*.thumb.jpg"))):
+        full = thumb.replace(".thumb.jpg", ".jpg")
+        b = Gtk.Button()
+        b.get_style_context().add_class("wall-choice")
+        if full == current:
+            b.get_style_context().add_class("selected")
+        b.add(Gtk.Image.new_from_file(thumb))
+        b.connect("clicked", lambda btn, f=full: choose(f, btn))
+        buttons.append(b)
+        flow.add(b)
+    box.pack_start(flow, False, False, 0)
+
+    own = button(nc.T("own_photo"), "big-button")
+
+    def pick(_b):
+        dlg = Gtk.FileChooserDialog(title=nc.T("own_photo"), transient_for=win,
+                                    action=Gtk.FileChooserAction.OPEN)
+        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "OK", Gtk.ResponseType.OK)
+        flt = Gtk.FileFilter()
+        flt.add_mime_type("image/jpeg")
+        flt.add_mime_type("image/png")
+        flt.add_mime_type("image/webp")
+        dlg.add_filter(flt)
+        dlg.set_current_folder(os.path.join(os.path.expanduser("~"), "Pictures"))
+        if dlg.run() == Gtk.ResponseType.OK:
+            src = dlg.get_filename()
+            # Resize once to the screen size so the home screen never scales a big photo.
+            dest = os.path.join(nc.CONFIG_DIR, "my-wallpaper.jpg")
+            try:
+                from gi.repository import GdkPixbuf
+                pix = GdkPixbuf.Pixbuf.new_from_file(src)
+                w, h = pix.get_width(), pix.get_height()
+                scale = max(1366 / w, 768 / h)
+                pix = pix.scale_simple(int(w * scale), int(h * scale), GdkPixbuf.InterpType.BILINEAR)
+                os.makedirs(nc.CONFIG_DIR, exist_ok=True)
+                pix.savev(dest, "jpeg", ["quality"], ["90"])
+                choose(dest, None)
+            except Exception:
+                choose(src, None)
+        dlg.destroy()
+    own.connect("clicked", pick)
+    box.pack_start(own, False, False, 0)
     return box
 
 
@@ -248,7 +321,8 @@ def install_page(win):
     return box
 
 
-PAGES = [("wifi", "wifi", wifi_page), ("display", "display", display_page),
+PAGES = [("wifi", "wifi", wifi_page), ("wallpaper", "image", wallpaper_page),
+         ("display", "display", display_page),
          ("sound", "sound", sound_page), ("language", "language", language_page),
          ("updates", "update", updates_page), ("storage", "storage", storage_page),
          ("about", "info", about_page), ("install", "install", install_page)]
@@ -274,7 +348,12 @@ class SettingsWindow(Gtk.Window):
         side.connect("row-selected", self.on_row)
         paned.pack_start(side, False, False, 0)
         paned.pack_start(self.stack, True, True, 0)
-        side.select_row(side.get_row_at_index(0))
+        start = 0
+        wanted = sys.argv[1] if len(sys.argv) > 1 else ""
+        for i, (key, _icon, _fn) in enumerate(PAGES):
+            if key == wanted:
+                start = i
+        side.select_row(side.get_row_at_index(start))
 
     def on_row(self, _lb, row):
         if row is None:

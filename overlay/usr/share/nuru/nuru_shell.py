@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nuru Shell: the home screen (tiles) and the top status bar.
+"""Nuru Shell: the home screen (tiles + wallpaper) and the top status bar.
 
 On the tablet it runs inside the labwc Wayland compositor and uses gtk-layer-shell,
 so the home screen sits behind apps and the bar stays on top. Without layer-shell
@@ -41,12 +41,8 @@ class Launcher:
         self.procs = {}  # app_id -> Popen
 
     def running(self):
-        alive = {}
-        for app_id, p in list(self.procs.items()):
-            if p.poll() is None:
-                alive[app_id] = p
-        self.procs = alive
-        return list(alive.keys())
+        self.procs = {k: p for k, p in self.procs.items() if p.poll() is None}
+        return list(self.procs.keys())
 
     def open(self, app):
         _id, _label, _icon, _color, cmd, app_id = app
@@ -63,6 +59,10 @@ class HomeWindow(Gtk.Window):
         self.launcher = launcher
         self.lang = nc.load_settings().get("lang", "en")
         self.get_style_context().add_class("home")
+        self.wall_css = Gtk.CssProvider()
+        self.get_style_context().add_provider(self.wall_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2)
+        self.wall_current = None
+        self.apply_wallpaper()
         if HAVE_LAYER:
             GtkLayerShell.init_for_window(self)
             GtkLayerShell.set_layer(self, GtkLayerShell.Layer.BOTTOM)
@@ -74,14 +74,14 @@ class HomeWindow(Gtk.Window):
             self.set_default_size(1366, 768 - BAR_HEIGHT)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        outer.set_margin_top(BAR_HEIGHT + 36 if HAVE_LAYER else 36)
+        outer.set_margin_top(BAR_HEIGHT + 24 if HAVE_LAYER else 24)
         outer.set_margin_start(64)
         outer.set_margin_end(64)
-        outer.set_margin_bottom(40)
+        outer.set_margin_bottom(28)
         self.add(outer)
 
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24)
-        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.greet = Gtk.Label(xalign=0)
         self.greet.get_style_context().add_class("home-greeting")
         self.clock = Gtk.Label(xalign=0)
@@ -91,7 +91,7 @@ class HomeWindow(Gtk.Window):
         for w in (self.greet, self.clock, self.date):
             left.pack_start(w, False, False, 0)
         header.pack_start(left, True, True, 0)
-        logo = nc.icon("logo", 112)
+        logo = nc.icon("logo", 96)
         logo.set_valign(Gtk.Align.START)
         header.pack_end(logo, False, False, 0)
         outer.pack_start(header, False, False, 0)
@@ -100,8 +100,8 @@ class HomeWindow(Gtk.Window):
         grid.set_selection_mode(Gtk.SelectionMode.NONE)
         grid.set_max_children_per_line(5)
         grid.set_min_children_per_line(5)
-        grid.set_row_spacing(22)
-        grid.set_column_spacing(22)
+        grid.set_row_spacing(18)
+        grid.set_column_spacing(18)
         grid.set_homogeneous(True)
         grid.set_valign(Gtk.Align.END)
         for app in nc.app_list():
@@ -110,18 +110,32 @@ class HomeWindow(Gtk.Window):
 
         self.tick()
         GLib.timeout_add_seconds(5, self.tick)
+        GLib.timeout_add_seconds(2, self.watch_settings)
+
+    def apply_wallpaper(self):
+        path = nc.wallpaper_path()
+        if path == self.wall_current:
+            return
+        self.wall_current = path
+        css = '.home { background-image: url("file://%s"); background-size: cover; ' \
+              'background-position: center; }' % path.replace('"', '\\"')
+        self.wall_css.load_from_data(css.encode())
+
+    def watch_settings(self):
+        self.apply_wallpaper()
+        return True
 
     def make_tile(self, app):
         _id, label_key, icon_name, color, _cmd, _app_id = app
         btn = Gtk.Button()
         btn.get_style_context().add_class("tile")
-        btn.set_size_request(216, 140)
+        btn.set_size_request(210, 118)
         css = Gtk.CssProvider()
         css.load_from_data(("button { background-color: %s; }" % color).encode())
         btn.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.set_valign(Gtk.Align.CENTER)
-        box.pack_start(nc.icon(icon_name, 56), False, False, 0)
+        box.pack_start(nc.icon(icon_name, 46), False, False, 0)
         lbl = Gtk.Label(label=nc.T(label_key))
         lbl.get_style_context().add_class("tile-label")
         box.pack_start(lbl, False, False, 0)
@@ -143,6 +157,9 @@ class StatusBar(Gtk.Window):
     def __init__(self, launcher):
         super().__init__(title="Nuru Bar")
         self.launcher = launcher
+        self.warned = set()
+        self.panel = None
+        self.panel_owner = None
         self.get_style_context().add_class("bar")
         self.set_size_request(-1, BAR_HEIGHT)
         if HAVE_LAYER:
@@ -160,8 +177,7 @@ class StatusBar(Gtk.Window):
         row.set_margin_end(8)
         self.add(row)
 
-        home = self.bar_button("home", nc.wm_minimize_all, text="NURU")
-        row.pack_start(home, False, False, 0)
+        row.pack_start(self.bar_button("home", nc.wm_minimize_all, text="NURU"), False, False, 0)
         self.apps_btn = self.bar_button("apps", None)
         self.apps_btn.connect("clicked", self.show_switcher)
         row.pack_start(self.apps_btn, False, False, 0)
@@ -174,19 +190,27 @@ class StatusBar(Gtk.Window):
         power = self.bar_button("power", None)
         power.connect("clicked", self.show_power)
         row.pack_end(power, False, False, 0)
-        self.battery = Gtk.Label()
-        self.battery.get_style_context().add_class("bar-status")
-        row.pack_end(self.battery, False, False, 6)
+
+        # Status area: tap it for quick settings
+        self.status_btn = Gtk.Button()
+        self.status_btn.get_style_context().add_class("bar-button")
+        sbox = Gtk.Box(spacing=6)
+        sbox.pack_start(nc.icon("wifi", 20), False, False, 0)
         self.wifi = Gtk.Label()
         self.wifi.get_style_context().add_class("bar-status")
-        row.pack_end(self.wifi, False, False, 2)
-        row.pack_end(nc.icon("wifi", 20), False, False, 2)
+        sbox.pack_start(self.wifi, False, False, 0)
+        self.battery = Gtk.Label()
+        self.battery.get_style_context().add_class("bar-status")
+        sbox.pack_start(self.battery, False, False, 8)
+        self.status_btn.add(sbox)
+        self.status_btn.connect("clicked", self.show_quick)
+        row.pack_end(self.status_btn, False, False, 0)
         row.pack_end(self.bar_button("keyboard", nc.toggle_keyboard), False, False, 0)
 
         self.update_clock()
         GLib.timeout_add_seconds(5, self.update_clock)
         self.update_status()
-        GLib.timeout_add_seconds(15, self.update_status)
+        GLib.timeout_add_seconds(20, self.update_status)
 
     def bar_button(self, icon_name, action, text=None):
         btn = Gtk.Button()
@@ -211,49 +235,67 @@ class StatusBar(Gtk.Window):
         return True
 
     def _read_status(self):
-        bat = ""
+        level, charging = None, False
         for path in glob.glob("/sys/class/power_supply/*/capacity"):
             try:
                 with open(path) as f:
-                    level = f.read().strip()
-                status_path = os.path.join(os.path.dirname(path), "status")
-                charging = open(status_path).read().strip() == "Charging"
-                bat = ("⚡ " if charging else "") + level + "%"
+                    level = int(f.read().strip())
+                with open(os.path.join(os.path.dirname(path), "status")) as f:
+                    charging = f.read().strip() in ("Charging", "Full")
                 break
-            except OSError:
+            except (OSError, ValueError):
                 pass
         wifi = ""
-        code, out = nc.run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "dev", "wifi"], 10)
+        code, out = nc.run(["nmcli", "-t", "-f", "ACTIVE,SSID", "dev", "wifi"], 10)
         if code == 0:
-            for line in out.splitlines():
-                parts = line.split(":")
-                if len(parts) >= 3 and parts[0] == "yes":
-                    wifi = parts[1]
-                    break
-            else:
-                wifi = "—"
-        GLib.idle_add(self.battery.set_text, bat)
-        GLib.idle_add(self.wifi.set_text, wifi)
+            wifi = next((ln.split(":", 1)[1] for ln in out.splitlines() if ln.startswith("yes:")), "—")
+        GLib.idle_add(self._show_status, level, charging, wifi)
+
+    def _show_status(self, level, charging, wifi):
+        self.wifi.set_text(wifi[:18])
+        ctx = self.battery.get_style_context()
+        if level is None:
+            self.battery.set_text("")
+            return False
+        self.battery.set_text(("⚡ " if charging else "") + "%d%%" % level)
+        if level <= 15 and not charging:
+            ctx.add_class("battery-low")
+            for limit in (15, 5):
+                if level <= limit and limit not in self.warned:
+                    self.warned.add(limit)
+                    nc.notify(nc.T("battery_low"), nc.T("battery_low_body") % level)
+        else:
+            ctx.remove_class("battery-low")
+            if charging:
+                self.warned.clear()
+        return False
+
+    def popover(self, relative_to, child):
+        """Drop-down panel under the bar (a separate surface, so it is never clipped)."""
+        if getattr(self, "panel", None) is not None:
+            owner = self.panel_owner
+            self.panel.popdown()
+            if owner is relative_to:      # tapping the same button again just closes it
+                return _Closed()
+        alloc = relative_to.get_allocation()
+        right = alloc.x + alloc.width > 683
+        panel = Panel(child, right, (self.get_allocated_width() - alloc.x - alloc.width)
+                      if right else alloc.x, self)
+        self.panel, self.panel_owner = panel, relative_to
+        return panel
 
     def popover_list(self, relative_to, items):
-        pop = Gtk.Popover()
-        pop.set_relative_to(relative_to)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(10)
-        box.set_margin_bottom(10)
-        box.set_margin_start(10)
-        box.set_margin_end(10)
+        holder = {}
         for label, action, style in items:
             b = Gtk.Button(label=label)
             b.get_style_context().add_class(style)
             if action is not None:
-                b.connect("clicked", lambda _b, a=action, p=pop: (p.popdown(), a()))
+                b.connect("clicked", lambda _b, a=action: (holder["pop"].popdown(), a()))
             else:
                 b.set_sensitive(False)
             box.pack_start(b, False, False, 0)
-        pop.add(box)
-        box.show_all()
-        pop.popup()
+        holder["pop"] = self.popover(relative_to, box)
 
     def show_switcher(self, btn):
         apps = {a[5]: a for a in nc.app_list()}
@@ -262,15 +304,119 @@ class StatusBar(Gtk.Window):
             app = apps.get(app_id)
             name = nc.T(app[1]) if app else app_id
             items.append((name, lambda i=app_id: nc.wm_focus(i), "flat-button"))
-        if not items:
-            items = [(nc.T("no_apps"), None, "flat-button")]
-        self.popover_list(btn, items)
+        self.popover_list(btn, items or [(nc.T("no_apps"), None, "flat-button")])
 
     def show_power(self, btn):
         self.popover_list(btn, [
+            (nc.T("screen_off"), lambda: nc.spawn(["nuru-screen", "off"]), "flat-button"),
             (nc.T("restart"), lambda: subprocess.Popen(["systemctl", "reboot"]), "flat-button"),
             (nc.T("shutdown"), lambda: subprocess.Popen(["systemctl", "poweroff"]), "big-button"),
         ])
+
+    def show_quick(self, btn):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_size_request(380, -1)
+        title = Gtk.Label(label=nc.T("quick"), xalign=0)
+        title.get_style_context().add_class("video-title")
+        box.pack_start(title, False, False, 0)
+
+        def slider(icon_name, value, on_change):
+            row = Gtk.Box(spacing=10)
+            row.pack_start(nc.icon(icon_name, 26), False, False, 0)
+            sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+            sc.set_draw_value(False)
+            sc.set_value(value)
+            sc.connect("value-changed", lambda s: on_change(int(s.get_value())))
+            row.pack_start(sc, True, True, 0)
+            box.pack_start(row, False, False, 0)
+
+        _c, out = nc.run(["brightnessctl", "-m"], 5)
+        try:
+            bright = float(out.split(",")[3].rstrip("%"))
+        except (IndexError, ValueError):
+            bright = 70
+        slider("brightness", bright,
+               lambda v: nc.run(["brightnessctl", "set", "%d%%" % max(v, 5)], 5))
+        _c, out = nc.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], 5)
+        try:
+            vol = float(out.split()[1]) * 100
+        except (IndexError, ValueError):
+            vol = 60
+        slider("sound", vol,
+               lambda v: nc.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "%.2f" % (v / 100)], 5))
+
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
+        holder = {}
+        actions = [
+            ("wifi", nc.T("wifi"), lambda: nc.spawn(["nuru-settings", "wifi"])),
+            ("rotate", nc.T("rotate"), lambda: nc.spawn(["nuru-rotate"])),
+            ("camera", nc.T("screenshot"), lambda: nc.spawn(["nuru-screenshot"])),
+            ("keyboard", nc.T("keyboard"), nc.toggle_keyboard),
+            ("image", nc.T("wallpaper"), lambda: nc.spawn(["nuru-settings", "wallpaper"])),
+            ("moon", nc.T("screen_off"), lambda: nc.spawn(["nuru-screen", "off"])),
+        ]
+        for i, (icon_name, label, fn) in enumerate(actions):
+            b = Gtk.Button()
+            b.get_style_context().add_class("quick-tile")
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            v.pack_start(nc.icon(icon_name, 28), False, False, 0)
+            lbl = Gtk.Label(label=label)
+            lbl.get_style_context().add_class("video-meta")
+            v.pack_start(lbl, False, False, 0)
+            b.add(v)
+            b.connect("clicked", lambda _b, f=fn: (holder["pop"].popdown(), f()))
+            grid.attach(b, i % 3, i // 3, 1, 1)
+        box.pack_start(grid, False, False, 0)
+        holder["pop"] = self.popover(btn, box)
+
+
+class _Closed:
+    def popdown(self):
+        pass
+
+
+class Panel(Gtk.Window):
+    """A card that drops down from the status bar."""
+
+    def __init__(self, child, right, offset, bar):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL if HAVE_LAYER else Gtk.WindowType.POPUP)
+        self.bar = bar
+        self.timer = None
+        visual = self.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+        self.get_style_context().add_class("panel")
+        frame = Gtk.Box()
+        frame.get_style_context().add_class("panel-card")
+        child.set_margin_top(14)
+        child.set_margin_bottom(14)
+        child.set_margin_start(14)
+        child.set_margin_end(14)
+        frame.add(child)
+        self.add(frame)
+        if HAVE_LAYER:
+            GtkLayerShell.init_for_window(self)
+            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+            GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+            GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.RIGHT if right else GtkLayerShell.Edge.LEFT, True)
+            GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, BAR_HEIGHT + 4)
+            GtkLayerShell.set_margin(self, GtkLayerShell.Edge.RIGHT if right else GtkLayerShell.Edge.LEFT,
+                                     max(offset, 6))
+            GtkLayerShell.set_namespace(self, "nuru-panel")
+        self.show_all()
+        if not HAVE_LAYER:
+            w = self.get_allocated_width()
+            self.move(1366 - offset - w if right else offset, BAR_HEIGHT + 4)
+        # Close by itself after 15 s so it never gets stuck on screen
+        self.timer = GLib.timeout_add_seconds(15, lambda: (self.popdown(), False)[1])
+
+    def popdown(self):
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = None
+        if self.bar.panel is self:
+            self.bar.panel = None
+        self.destroy()
 
 
 def main():

@@ -4,7 +4,11 @@ Our own touch operating system for the **Microsoft Surface RT** (Tegra 3, 2 GB R
 *Nuru* means "light" in Swahili.
 
 - **Nuru Shell**: a home screen of big touch tiles and a top bar (Home, open apps, close, keyboard, Wi-Fi, battery, power)
-- **Nuru Tube**: a light YouTube app. Search, then play in mpv at 240p to 720p, preferring H.264
+- **Nuru Tube**: a light YouTube app. Shows a progress line while it fetches the video, then plays a single 360p H.264 file, which is cheapest for this chip. An **Audio only** mode plays songs in a now-playing bar
+- **Quick settings** (tap Wi-Fi/battery in the bar): brightness, volume, Wi-Fi, rotate, screenshot, keyboard, wallpaper, screen off
+- **8 wallpapers**, or use your own photo
+- Low-battery alerts; the power button and 3 minutes without touch turn the screen off
+- **Speed**: CPU speed policy, compressed RAM swap, quiet fast boot, no animations, Chromium low-end mode
 - **Nuru Settings**: Wi-Fi, brightness, volume, English / Kiswahili, YouTube engine update, storage, about, install to tablet
 - **Documents**: LibreOffice opens and saves Word (.docx/.doc), Excel (.xlsx/.xls/.csv) and PowerPoint (.pptx/.ppt) files, saving in Microsoft formats by default. Includes fonts that match Office layouts
 - PDF viewer (Evince), text editor (Mousepad), zip/rar/7z archives (Xarchiver)
@@ -48,6 +52,7 @@ build/build-all.sh          # kernel, then root filesystem + image (needs sudo a
 
 ## Known limits
 
+- For the best speed, use *Install to tablet*: the internal storage is much faster than a USB stick.
 - Bluetooth, microphones and cameras don't work yet on Linux for this tablet.
 - Booting through UEFI uses one CPU core, so expect 360p video. Faster APX boot is a later phase.
 - The kernel and device tree come from the Open Surface RT community tree, which hasn't been tested on every Surface RT.

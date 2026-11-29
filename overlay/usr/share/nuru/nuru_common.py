@@ -49,6 +49,19 @@ STRINGS = {
     "settings": ("Settings", "Mipangilio"),
     "documents": ("Documents", "Nyaraka"),
     "sheets": ("Spreadsheets", "Majedwali"),
+    "slides": ("Slides", "Mawasilisho"),
+    "notes": ("Notes", "Maandishi"),
+    "calculator": ("Calculator", "Kikokotoo"),
+    "wallpaper": ("Wallpaper", "Picha ya skrini"),
+    "own_photo": ("Use my own photo…", "Tumia picha yangu…"),
+    "quick": ("Quick settings", "Mipangilio ya haraka"),
+    "rotate": ("Rotate", "Zungusha"),
+    "screenshot": ("Screenshot", "Piga picha skrini"),
+    "screen_off": ("Screen off", "Zima skrini"),
+    "battery_low": ("Battery low", "Betri iko chini"),
+    "battery_low_body": ("%s%% left. Plug in the charger.", "Imebaki %s%%. Chomeka chaja."),
+    "cpu": ("Processor", "Prosesa"),
+    "cores": ("cores", "kori"),
     "terminal": ("Terminal", "Terminal"),
     "home": ("Home", "Nyumbani"),
     "apps_open": ("Open apps", "Programu zilizo wazi"),
@@ -150,7 +163,9 @@ def run(cmd, timeout=30):
 
 def browser_command():
     for cmd in (["chromium", "--ozone-platform=wayland", "--disable-gpu",
-                 "--process-per-site", "--renderer-process-limit=2"],
+                 "--enable-low-end-device-mode", "--disable-smooth-scrolling",
+                 "--process-per-site", "--renderer-process-limit=2",
+                 "--disk-cache-size=52428800"],
                 ["firefox-esr"], ["firefox"]):
         if have(cmd[0]):
             return cmd
@@ -177,10 +192,29 @@ def app_list():
         ("documents", "documents", "doc", "#1565C0", ["libreoffice", "--writer"],
          "libreoffice-writer"),
         ("sheets", "sheets", "sheet", "#2E7D32", ["libreoffice", "--calc"], "libreoffice-calc"),
+        ("slides", "slides", "slides", "#D84315", ["libreoffice", "--impress"],
+         "libreoffice-impress"),
+        ("notes", "notes", "notes", "#F9A825", ["mousepad"], "org.xfce.mousepad"),
+        ("calculator", "calculator", "calc", "#5E35B1", ["galculator"], "galculator"),
         ("settings", "settings", "gear", "#546E7A", ["nuru-settings"], "nuru-settings"),
         ("terminal", "terminal", "terminal", "#37474F", ["foot"], "foot"),
     ]
-    return [a for a in apps if a[4] is not None]
+    # Skip apps whose program is not installed (keeps the home screen honest)
+    return [a for a in apps if a[4] is not None and (os.environ.get("NURU_DIR") or have(a[4][0]))]
+
+
+WALLPAPER_DIR = os.path.join(NURU_DIR, "wallpapers")
+
+
+def wallpaper_path():
+    path = load_settings().get("wallpaper") or os.path.join(WALLPAPER_DIR, "nuru-glow.jpg")
+    if not os.path.exists(path):
+        path = os.path.join(NURU_DIR, "wallpaper.png")
+    return path
+
+
+def notify(title, body=""):
+    spawn(["notify-send", "-a", "Nuru OS", title, body])
 
 
 # Window control through the wlr foreign-toplevel protocol (labwc supports it).

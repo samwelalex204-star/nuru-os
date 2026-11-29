@@ -1,0 +1,7 @@
+#!/bin/sh
+# Save a screenshot to Pictures/Screenshots and show a notification.
+DIR="$HOME/Pictures/Screenshots"
+mkdir -p "$DIR"
+FILE="$DIR/Screenshot-$(date +%Y-%m-%d-%H%M%S).png"
+sleep 0.5
+grim "$FILE" && notify-send -a "Nuru OS" "Screenshot saved" "$FILE"
