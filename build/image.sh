@@ -14,16 +14,18 @@ SUITE="${SUITE:-trixie}"
 MIRROR="${MIRROR:-http://deb.debian.org/debian}"
 BOOT_MB=256
 DTB=tegra30-microsoft-surface-rt-efi.dtb
-ROOT_PARTUUID="${ROOT_PARTUUID:-$(cat /proc/sys/kernel/random/uuid)}"
+DISK_ID="${DISK_ID:-$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n')}"   # MBR disk signature
+ROOT_PARTUUID="${DISK_ID}-02"
 
 log() { echo; echo "==== $*"; }
 [ "$(id -u)" -eq 0 ] || { echo "Run as root (sudo)."; exit 1; }
 [ -f "$KERNEL/zImage" ] || { echo "Build the kernel first: build/kernel.sh"; exit 1; }
+[ -f "$OUT/uefishell/Shell.efi" ] || { echo "Build the UEFI Shell first: build/uefi-shell.sh"; exit 1; }
 
 log "Installing build tools"
 apt-get update -q
 apt-get install -y -q mmdebstrap qemu-user-static binfmt-support debian-archive-keyring \
-  dosfstools mtools gdisk e2fsprogs xz-utils rsync
+  dosfstools mtools fdisk e2fsprogs xz-utils rsync
 update-binfmts --enable qemu-arm 2>/dev/null || true
 
 # ---------------------------------------------------------------- base system
@@ -37,7 +39,6 @@ CORE_PACKAGES=(
   adwaita-icon-theme xdg-user-dirs brightnessctl
   mpv python3-venv python3-pip python3-requests python3-certifi
   thunar ristretto audacious
-  grub-efi-arm-bin grub-common
   # Documents: Word / Excel / PowerPoint (LibreOffice), PDF, text, archives
   libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3
   evince mousepad xarchiver unzip zip
@@ -150,16 +151,9 @@ mkdir -p "$RFS/usr/lib/modules"
 cp -a "$KERNEL/modules/lib/modules/$KREL" "$RFS/usr/lib/modules/"
 in_chroot depmod -a "$KREL"
 
-log "GRUB for 32-bit ARM UEFI"
-cp "$HERE/boot/grub-embed.cfg" "$RFS/tmp/grub-embed.cfg"
-in_chroot grub-mkstandalone -O arm-efi -o /tmp/bootarm.efi \
-  --modules="part_gpt part_msdos fat ext2 normal configfile linux fdt echo test" \
-  "boot/grub/grub.cfg=/tmp/grub-embed.cfg"
-cp "$RFS/tmp/bootarm.efi" "$OUT/bootarm.efi"
-
 log "Installed package check"
 for pkg in labwc mpv libreoffice-writer libreoffice-calc libreoffice-impress evince thunar \
-           network-manager pipewire grub-efi-arm-bin "${OPTIONAL_PACKAGES[@]}" chromium firefox-esr; do
+           network-manager pipewire "${OPTIONAL_PACKAGES[@]}" chromium firefox-esr; do
   printf '  %-28s %s\n' "$pkg" "$(in_chroot dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null || echo MISSING)"
 done
 
@@ -179,31 +173,30 @@ umount_chroot
 trap - EXIT
 
 # ---------------------------------------------------------------- disk image
+# The Surface RT firmware only boots USB drives with an MBR partition table and an
+# active "W95 FAT32 (LBA)" (type 0x0C) first partition. GPT/ESP drives are ignored.
 log "Building disk image"
 ROOT_USED_MB=$(du -sm "$RFS" | cut -f1)
 ROOT_MB=$(( ROOT_USED_MB * 115 / 100 + 400 ))
-TOTAL_MB=$(( 1 + BOOT_MB + ROOT_MB + 1 ))
-echo "rootfs uses ${ROOT_USED_MB} MB; partition ${ROOT_MB} MB; image ${TOTAL_MB} MB"
+TOTAL_MB=$(( 1 + BOOT_MB + ROOT_MB ))
+echo "rootfs uses ${ROOT_USED_MB} MB; partition ${ROOT_MB} MB; image ${TOTAL_MB} MB; disk id ${DISK_ID}"
 rm -f "$IMG" "$OUT/boot.part" "$OUT/root.part"
 truncate -s "${TOTAL_MB}M" "$IMG"
-sgdisk -Z "$IMG" >/dev/null
-sgdisk -n 1:2048:+${BOOT_MB}M -t 1:EF00 -c 1:NURU_BOOT \
-       -n 2:0:0 -t 2:8300 -c 2:NURU_ROOT -u 2:"$ROOT_PARTUUID" "$IMG"
-start_of() { sgdisk -i "$1" "$IMG" | awk '/First sector/{print $3}'; }
-size_of()  { sgdisk -i "$1" "$IMG" | awk '/Partition size/{print $3}'; }
+printf 'label: dos\nlabel-id: 0x%s\nstart=2048, size=%s, type=c, bootable\nstart=%s, type=83\n' \
+  "$DISK_ID" $(( BOOT_MB * 2048 )) $(( 2048 + BOOT_MB * 2048 )) | sfdisk "$IMG"
+start_of() { sfdisk -J "$IMG" | python3 -c "import json,sys; print(json.load(sys.stdin)['partitiontable']['partitions'][$1-1]['start'])"; }
+size_of()  { sfdisk -J "$IMG" | python3 -c "import json,sys; print(json.load(sys.stdin)['partitiontable']['partitions'][$1-1]['size'])"; }
 
-# Boot partition (FAT32): GRUB + kernel + device tree, all in \EFI\Boot
-sed "s/@ROOT_PARTUUID@/$ROOT_PARTUUID/g" "$HERE/boot/grub.cfg.in" > "$OUT/grub.cfg"
+# Boot partition (FAT32): UEFI Shell + startup.nsh + kernel + device tree
 sed "s/@ROOT_PARTUUID@/$ROOT_PARTUUID/g" "$HERE/boot/startup.nsh.in" > "$OUT/startup.nsh"
 BOOT_SECTORS=$(size_of 1)
 mkfs.vfat -F 32 -n NURUBOOT -C "$OUT/boot.part" $(( BOOT_SECTORS / 2 ))
 export MTOOLS_SKIP_CHECK=1
 mmd -i "$OUT/boot.part" ::/EFI ::/EFI/Boot
-mcopy -i "$OUT/boot.part" "$OUT/bootarm.efi" ::/EFI/Boot/bootarm.efi
-mcopy -i "$OUT/boot.part" "$OUT/grub.cfg" ::/EFI/Boot/grub.cfg
-mcopy -i "$OUT/boot.part" "$KERNEL/zImage" ::/EFI/Boot/zImage
-mcopy -i "$OUT/boot.part" "$KERNEL/$DTB" ::/EFI/Boot/$DTB
+mcopy -i "$OUT/boot.part" "$OUT/uefishell/Shell.efi" ::/EFI/Boot/bootarm.efi
 mcopy -i "$OUT/boot.part" "$OUT/startup.nsh" ::/startup.nsh
+mcopy -i "$OUT/boot.part" "$KERNEL/zImage" ::/zImage
+mcopy -i "$OUT/boot.part" "$KERNEL/$DTB" "::/$DTB"
 mcopy -i "$OUT/boot.part" "$HERE/boot/README.txt" ::/README.txt
 dd if="$OUT/boot.part" of="$IMG" bs=512 seek="$(start_of 1)" conv=notrunc status=none
 
@@ -213,6 +206,7 @@ mkfs.ext4 -q -F -L NURU_ROOT -d "$RFS" "$OUT/root.part" $(( ROOT_SECTORS / 2 ))K
 dd if="$OUT/root.part" of="$IMG" bs=4M seek=$(( $(start_of 2) * 512 )) oflag=seek_bytes \
   conv=notrunc,sparse status=none
 rm -f "$OUT/boot.part" "$OUT/root.part"
+sfdisk -l "$IMG"
 
 log "Compressing"
 xz -T0 -6 -k -f "$IMG"

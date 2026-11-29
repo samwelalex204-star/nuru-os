@@ -5,12 +5,12 @@ set -euo pipefail
 TARGET="${1:-/dev/mmcblk0}"
 SRC_ROOT="$(findmnt -no SOURCE /)"
 SRC_DISK="/dev/$(lsblk -no PKNAME "$SRC_ROOT" | head -n1)"
-SRC_ESP="$(lsblk -lnpo NAME,PARTLABEL "$SRC_DISK" | awk '$2=="NURU_BOOT"{print $1}')"
+SRC_ESP="$(lsblk -lnpo NAME,LABEL "$SRC_DISK" | awk '$2=="NURUBOOT"{print $1}')"
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
 [ -b "$TARGET" ] || { echo "No internal storage found at $TARGET."; exit 1; }
 case "$SRC_ROOT" in "$TARGET"*) echo "Nuru OS is already running from $TARGET."; exit 1;; esac
-[ -n "$SRC_ESP" ] || { echo "Cannot find the NURU_BOOT partition on $SRC_DISK."; exit 1; }
+[ -n "$SRC_ESP" ] || { echo "Cannot find the NURUBOOT partition on $SRC_DISK."; exit 1; }
 
 SIZE_GB=$(( $(blockdev --getsize64 "$TARGET") / 1000000000 ))
 echo
@@ -24,11 +24,10 @@ read -r -p "  Type ERASE to continue: " answer
 P="$TARGET"; case "$TARGET" in *[0-9]) P="${TARGET}p";; esac
 echo "== Partitioning $TARGET"
 wipefs -a "$TARGET"
-sgdisk -Z "$TARGET"
-sgdisk -n 1:2048:+256M -t 1:EF00 -c 1:NURU_BOOT \
-       -n 2:0:0 -t 2:8300 -c 2:NURU_ROOT "$TARGET"
+# Same layout the Surface RT firmware needs on USB: MBR, active FAT32 (type 0x0C), then ext4
+printf 'label: dos\nstart=2048, size=524288, type=c, bootable\nstart=526336, type=83\n' | sfdisk "$TARGET"
 partprobe "$TARGET"; sleep 2
-ROOT_PARTUUID="$(sgdisk -i 2 "$TARGET" | awk -F': ' '/Partition unique GUID/{print tolower($2)}')"
+ROOT_PARTUUID="$(blkid -o value -s PARTUUID "${P}2")"
 
 echo "== Formatting"
 mkfs.vfat -F 32 -n NURUBOOT "${P}1"
@@ -47,12 +46,10 @@ echo "== Installing boot files"
 mount "${P}1" /mnt/nuru-esp
 mount -o ro "$SRC_ESP" /mnt/nuru-srcesp
 cp -r /mnt/nuru-srcesp/. /mnt/nuru-esp/
-sed -i "s#root=PARTUUID=[0-9a-fA-F-]*#root=PARTUUID=$ROOT_PARTUUID#" /mnt/nuru-esp/EFI/Boot/grub.cfg
-sed -i "s#root=PARTUUID=[0-9a-fA-F-]*#root=PARTUUID=$ROOT_PARTUUID#" /mnt/nuru-esp/startup.nsh 2>/dev/null || true
-# Some firmware only looks for the Windows boot manager path, so put GRUB there too.
+sed -i "s#root=PARTUUID=[0-9a-fA-F-]*#root=PARTUUID=$ROOT_PARTUUID#" /mnt/nuru-esp/startup.nsh
+# Some firmware only looks for the Windows boot manager path, so put the shell there too.
 mkdir -p /mnt/nuru-esp/EFI/Microsoft/Boot
 cp /mnt/nuru-esp/EFI/Boot/bootarm.efi /mnt/nuru-esp/EFI/Microsoft/Boot/bootmgfw.efi
-cp /mnt/nuru-esp/EFI/Boot/grub.cfg /mnt/nuru-esp/EFI/Microsoft/Boot/grub.cfg
 sync
 umount /mnt/nuru-srcesp /mnt/nuru-esp /mnt/nuru-root
 echo

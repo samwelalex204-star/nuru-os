@@ -34,8 +34,27 @@ jobs:
           path: out/kernel
           retention-days: 3
 
+  uefishell:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reuse UEFI Shell if its recipe has not changed
+        id: scache
+        uses: actions/cache@v4
+        with:
+          path: out/uefishell
+          key: uefishell-${{ hashFiles('build/uefi-shell.sh') }}
+      - name: Build UEFI Shell for 32-bit ARM
+        if: steps.scache.outputs.cache-hit != 'true'
+        run: build/uefi-shell.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uefishell
+          path: out/uefishell
+          retention-days: 3
+
   image:
-    needs: kernel
+    needs: [kernel, uefishell]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -48,6 +67,10 @@ jobs:
         with:
           name: kernel
           path: out/kernel
+      - uses: actions/download-artifact@v4
+        with:
+          name: uefishell
+          path: out/uefishell
       - name: Build root filesystem and USB image
         run: sudo build/image.sh
       - name: Publish release

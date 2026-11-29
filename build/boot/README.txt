@@ -1,13 +1,10 @@
 NURU OS - USB BOOT DRIVE
 ========================
-Normal boot: the tablet's firmware starts \EFI\Boot\bootarm.efi (GRUB), which shows
-the Nuru OS menu and starts Linux.
+The tablet's firmware starts \EFI\Boot\bootarm.efi (the UEFI Shell). The shell runs
+\startup.nsh, which starts the Linux kernel (zImage) with the Surface RT device tree.
 
-If GRUB does not start on your tablet (fallback):
- 1. Download usb-linux-boot.zip from the Open Surface RT guide
-    (open-rt.gitbook.io/open-surfacert, Linux > Root filesystem > Raspberry Pi OS).
- 2. From it, copy its UEFI Shell file over \EFI\Boot\bootarm.efi on this drive.
-    Keep everything else.
- 3. Boot again. The shell runs \startup.nsh, which starts Nuru OS directly.
+Drive layout (required by the Surface RT firmware):
+  MBR partition table, partition 1 = W95 FAT32 (LBA, type 0x0C), active
+  partition 2 = Linux ext4 (Nuru OS system)
 
 Login: user "nuru", password "nuru" (change it with: passwd).

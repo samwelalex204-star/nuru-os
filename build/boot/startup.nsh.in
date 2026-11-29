@@ -1,9 +1,5 @@
-@echo -off
-echo "Nuru OS: starting from the UEFI Shell (fallback boot)"
-for %d in fs0 fs1 fs2 fs3
-  if exist %d:\EFI\Boot\zImage then
-    %d:
-    cd \EFI\Boot
-    zImage dtb=tegra30-microsoft-surface-rt-efi.dtb root=PARTUUID=@ROOT_PARTUUID@ rootwait rw cpuidle.off=1 console=tty1 quiet
-  endif
-endfor
+fs0:
+zImage dtb=tegra30-microsoft-surface-rt-efi.dtb root=PARTUUID=@ROOT_PARTUUID@ rootwait rw console=tty0 cpuidle.off=1 loglevel=6 systemd.show_status=1
+
+# shutdown if something went wrong
+reset -s

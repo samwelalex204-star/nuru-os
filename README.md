@@ -25,7 +25,7 @@ Each push to `main` makes GitHub Actions build the image. When it finishes, down
 5. **First start.** The first boot grows the system to fill the drive, so it takes longer. Log in as `nuru`, password `nuru`. Connect Wi-Fi in Settings.
 6. **Optional: install to the tablet.** Settings → *Install to tablet* copies Nuru OS onto the internal storage. **This erases Windows RT.**
 
-If the tablet doesn't start GRUB, see `README.txt` on the flash drive for the UEFI Shell fallback.
+The drive uses an MBR partition table with an active FAT32 boot partition, which the Surface RT firmware requires.
 
 ## Build it yourself (Ubuntu or WSL2 on Windows)
 
@@ -39,10 +39,11 @@ build/build-all.sh          # kernel, then root filesystem + image (needs sudo a
 | Path | What it is |
 | --- | --- |
 | `overlay/` | Files copied into the system: Nuru apps (`usr/share/nuru`), launchers, session and config |
+| `build/uefi-shell.sh` | Builds the EDK2 UEFI Shell for 32-bit ARM (the boot program) |
 | `build/kernel.sh` | Builds the Surface RT kernel + device tree + modules |
 | `build/nuru-kernel.config` | Kernel options Nuru adds (EFI boot, zram, Wi-Fi, systemd needs) |
 | `build/image.sh` | Builds Debian armhf, adds Nuru, makes the bootable GPT image |
-| `build/boot/` | GRUB menu, UEFI Shell fallback script, drive README |
+| `build/boot/` | UEFI Shell boot script (startup.nsh) and drive README |
 | `tools/make_assets.py` | Regenerates icons, logo and wallpaper |
 
 ## Known limits
