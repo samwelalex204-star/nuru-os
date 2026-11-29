@@ -1,0 +1,2 @@
+# Nuru OS: stable name for the touch screen, used by the edge-swipe gestures
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", SYMLINK+="input/touchscreen"

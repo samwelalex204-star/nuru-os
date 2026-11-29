@@ -61,6 +61,32 @@ STRINGS = {
     "battery_low": ("Battery low", "Betri iko chini"),
     "battery_low_body": ("%s%% left. Plug in the charger.", "Imebaki %s%%. Chomeka chaja."),
     "cpu": ("Processor", "Prosesa"),
+    "lock": ("Lock", "Funga"),
+    "enter_pin": ("Enter PIN", "Weka PIN"),
+    "wrong_pin": ("Wrong PIN", "PIN si sahihi"),
+    "wait_s": ("Too many tries. Wait %d s", "Majaribio mengi. Subiri sekunde %d"),
+    "security": ("Security", "Usalama"),
+    "pin_help": ("A 4–8 digit PIN locks the tablet when it starts and when the screen turns on.",
+                 "PIN ya tarakimu 4–8 inafunga tablet inapowashwa na skrini inapowaka."),
+    "set_pin": ("Set PIN", "Weka PIN"),
+    "change_pin": ("Change PIN", "Badilisha PIN"),
+    "remove_pin": ("Remove PIN", "Ondoa PIN"),
+    "new_pin": ("New PIN", "PIN mpya"),
+    "confirm_pin": ("Enter it again", "Iweke tena"),
+    "pin_mismatch": ("The two PINs are different. Try again.", "PIN mbili hazifanani. Jaribu tena."),
+    "pin_short": ("Use 4 to 8 digits.", "Tumia tarakimu 4 hadi 8."),
+    "pin_on": ("PIN lock is on.", "Kufuli ya PIN imewashwa."),
+    "pin_off": ("PIN lock is off.", "Kufuli ya PIN imezimwa."),
+    "change_password": ("Change account password", "Badilisha nenosiri la akaunti"),
+    "password_help": ("Used for Install to tablet and the Terminal. Default is nuru.",
+                      "Inatumika kwa Sakinisha kwenye tablet na Terminal. Ya kawaida ni nuru."),
+    "check_updates": ("Check for updates", "Angalia masasisho"),
+    "install_updates": ("Install %d updates", "Sakinisha masasisho %d"),
+    "up_to_date": ("Nuru OS is up to date.", "Nuru OS iko kwenye toleo jipya."),
+    "updates_help": ("Security fixes and app updates from Debian. Keep the charger in; "
+                     "this can take 10–30 minutes.",
+                     "Marekebisho ya usalama na masasisho ya programu kutoka Debian. "
+                     "Chomeka chaja; inaweza kuchukua dakika 10–30."),
     "cores": ("cores", "kori"),
     "terminal": ("Terminal", "Terminal"),
     "home": ("Home", "Nyumbani"),
@@ -165,7 +191,8 @@ def browser_command():
     for cmd in (["chromium", "--ozone-platform=wayland", "--disable-gpu",
                  "--enable-low-end-device-mode", "--disable-smooth-scrolling",
                  "--process-per-site", "--renderer-process-limit=2",
-                 "--disk-cache-size=52428800"],
+                 "--disk-cache-size=52428800",
+                 "--enable-wayland-ime", "--wayland-text-input-version=3"],
                 ["firefox-esr"], ["firefox"]):
         if have(cmd[0]):
             return cmd
@@ -230,7 +257,43 @@ def wm_close_focused():
     run(["wlrctl", "toplevel", "close", "state:focused"], 5)
 
 
+# ---------------------------------------------------------------- PIN lock
+def _pin_hash(pin, salt):
+    import hashlib
+    return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), 20000).hex()
+
+
+def pin_is_set():
+    return bool(load_settings().get("pin_hash"))
+
+
+def set_pin(pin):
+    s = load_settings()
+    if pin:
+        salt = os.urandom(16).hex()
+        s["pin_salt"], s["pin_hash"] = salt, _pin_hash(pin, salt)
+    else:
+        s.pop("pin_salt", None)
+        s.pop("pin_hash", None)
+    save_settings(s)
+
+
+def check_pin(pin):
+    s = load_settings()
+    if not s.get("pin_hash"):
+        return True
+    return _pin_hash(pin, s.get("pin_salt", "")) == s["pin_hash"]
+
+
 def toggle_keyboard():
+    # Squeekboard (pops up by itself in text boxes) is controlled over D-Bus
+    code, out = run(["busctl", "--user", "get-property", "sm.puri.OSK0", "/sm/puri/OSK0",
+                     "sm.puri.OSK0", "Visible"], 5)
+    if code == 0:
+        visible = out.strip().endswith("true")
+        run(["busctl", "--user", "call", "sm.puri.OSK0", "/sm/puri/OSK0", "sm.puri.OSK0",
+             "SetVisible", "b", "false" if visible else "true"], 5)
+        return
     code, out = run(["pgrep", "-f", "wvkbd"], 5)
     for pid in out.split():
         try:

@@ -178,9 +178,93 @@ def language_page(win):
 
 def updates_page(win):
     box = page_box("updates")
+
+    # --- System updates (Debian security fixes and app updates)
+    box.pack_start(label(nc.T("updates_help")), False, False, 0)
+    sys_status = label("")
+    row = Gtk.Box(spacing=12)
+    check_btn = button(nc.T("check_updates"), "big-button")
+    install_btn = button(nc.T("install_updates") % 0, "big-button")
+    install_btn.set_no_show_all(True)
+    row.pack_start(check_btn, False, False, 0)
+    row.pack_start(install_btn, False, False, 0)
+    box.pack_start(row, False, False, 0)
+    box.pack_start(sys_status, False, False, 0)
+    log_view = Gtk.TextView(editable=False, monospace=True, cursor_visible=False)
+    log_view.get_style_context().add_class("card")
+    log_scroll = Gtk.ScrolledWindow()
+    log_scroll.set_size_request(-1, 200)
+    log_scroll.add(log_view)
+    log_scroll.set_no_show_all(True)
+    box.pack_start(log_scroll, True, True, 0)
+
+    def append(text):
+        buf = log_view.get_buffer()
+        buf.insert(buf.get_end_iter(), text)
+        log_view.scroll_to_iter(buf.get_end_iter(), 0, False, 0, 0)
+        return False
+
+    def run_streaming(args, on_done):
+        log_scroll.set_no_show_all(False)
+        log_scroll.show_all()
+        log_view.get_buffer().set_text("")
+
+        def worker():
+            count, code = None, 1
+            try:
+                p = subprocess.Popen(["sudo", "-n", "/usr/bin/nuru-system-update"] + args,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                for line in p.stdout:
+                    if line.startswith("COUNT="):
+                        count = int(line.split("=", 1)[1])
+                    GLib.idle_add(append, line)
+                code = p.wait()
+            except (OSError, ValueError) as e:
+                GLib.idle_add(append, str(e) + "\n")
+            GLib.idle_add(on_done, code, count)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def checked(code, count):
+        check_btn.set_sensitive(True)
+        if code != 0 or count is None:
+            sys_status.set_text(nc.T("failed"))
+        elif count == 0:
+            sys_status.set_text(nc.T("up_to_date"))
+            install_btn.hide()
+        else:
+            sys_status.set_text("")
+            install_btn.set_label(nc.T("install_updates") % count)
+            install_btn.set_no_show_all(False)
+            install_btn.show_all()
+        return False
+
+    def installed(code, _count):
+        check_btn.set_sensitive(True)
+        install_btn.set_sensitive(True)
+        install_btn.hide()
+        sys_status.set_text(nc.T("done") if code == 0 else nc.T("failed"))
+        return False
+
+    def do_check(_b):
+        check_btn.set_sensitive(False)
+        sys_status.set_text(nc.T("working"))
+        run_streaming(["check"], checked)
+
+    def do_install(_b):
+        check_btn.set_sensitive(False)
+        install_btn.set_sensitive(False)
+        sys_status.set_text(nc.T("working"))
+        run_streaming(["install"], installed)
+    check_btn.connect("clicked", do_check)
+    install_btn.connect("clicked", do_install)
+
+    # --- YouTube engine
+    sep = Gtk.Separator()
+    sep.set_margin_top(10)
+    box.pack_start(sep, False, False, 0)
     box.pack_start(label(nc.T("update_tube_help")), False, False, 0)
     status = label("")
-    b = button(nc.T("update_tube"), "big-button")
+    b = button(nc.T("update_tube"), "flat-button")
 
     def done(r):
         status.set_text(nc.T("done") if r[0] == 0 else nc.T("failed"))
@@ -193,6 +277,90 @@ def updates_page(win):
     b.connect("clicked", go)
     box.pack_start(b, False, False, 0)
     box.pack_start(status, False, False, 0)
+    return box
+
+
+def ask_pin(win, title):
+    """Ask for a PIN twice. Returns the PIN, or None if cancelled / invalid."""
+    def one(prompt):
+        dialog = Gtk.Dialog(title=title, transient_for=win, modal=True)
+        dialog.add_button("OK", Gtk.ResponseType.OK)
+        entry = Gtk.Entry()
+        entry.set_visibility(False)
+        entry.set_max_length(8)
+        entry.set_input_purpose(Gtk.InputPurpose.PIN)
+        entry.set_placeholder_text(prompt)
+        entry.connect("activate", lambda e: dialog.response(Gtk.ResponseType.OK))
+        area = dialog.get_content_area()
+        area.set_spacing(12)
+        area.set_margin_top(16)
+        area.set_margin_start(16)
+        area.set_margin_end(16)
+        area.pack_start(label(prompt, "video-title"), False, False, 0)
+        area.pack_start(entry, False, False, 0)
+        dialog.show_all()
+        ok = dialog.run() == Gtk.ResponseType.OK
+        text = entry.get_text()
+        dialog.destroy()
+        return text if ok else None
+
+    first = one(nc.T("new_pin"))
+    if first is None:
+        return None, ""
+    if not (first.isdigit() and 4 <= len(first) <= 8):
+        return None, nc.T("pin_short")
+    second = one(nc.T("confirm_pin"))
+    if second is None:
+        return None, ""
+    if second != first:
+        return None, nc.T("pin_mismatch")
+    return first, ""
+
+
+def security_page(win):
+    box = page_box("security")
+    box.pack_start(label(nc.T("pin_help")), False, False, 0)
+    status = label("")
+    row = Gtk.Box(spacing=12)
+    set_btn = button("", "big-button")
+    remove_btn = button(nc.T("remove_pin"), "flat-button")
+    lock_btn = button(nc.T("lock"), "flat-button")
+    row.pack_start(set_btn, False, False, 0)
+    row.pack_start(remove_btn, False, False, 0)
+    row.pack_start(lock_btn, False, False, 0)
+    box.pack_start(row, False, False, 0)
+    box.pack_start(status, False, False, 0)
+
+    def refresh():
+        on = nc.pin_is_set()
+        set_btn.set_label(nc.T("change_pin") if on else nc.T("set_pin"))
+        remove_btn.set_sensitive(on)
+        lock_btn.set_sensitive(on)
+        status.set_text(nc.T("pin_on") if on else nc.T("pin_off"))
+
+    def do_set(_b):
+        pin, err = ask_pin(win, nc.T("set_pin"))
+        if pin:
+            nc.set_pin(pin)
+            refresh()
+        elif err:
+            status.set_text(err)
+
+    def do_remove(_b):
+        nc.set_pin("")
+        refresh()
+    set_btn.connect("clicked", do_set)
+    remove_btn.connect("clicked", do_remove)
+    lock_btn.connect("clicked", lambda b: nc.spawn(["nuru-lock"]))
+    refresh()
+
+    sep = Gtk.Separator()
+    sep.set_margin_top(10)
+    box.pack_start(sep, False, False, 0)
+    box.pack_start(label(nc.T("password_help")), False, False, 0)
+    pw = button(nc.T("change_password"), "flat-button")
+    pw.connect("clicked", lambda b: nc.spawn(["foot", "-e", "passwd"]))
+    box.pack_start(pw, False, False, 0)
     return box
 
 
@@ -322,6 +490,7 @@ def install_page(win):
 
 
 PAGES = [("wifi", "wifi", wifi_page), ("wallpaper", "image", wallpaper_page),
+         ("security", "lock", security_page),
          ("display", "display", display_page),
          ("sound", "sound", sound_page), ("language", "language", language_page),
          ("updates", "update", updates_page), ("storage", "storage", storage_page),

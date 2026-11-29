@@ -1,0 +1,20 @@
+#!/bin/sh
+# Nuru OS system updates (Debian security fixes and app updates).
+#   nuru-system-update check    -> refresh package lists, print COUNT=<n>
+#   nuru-system-update install  -> install all available updates
+# Allowed without a password for the nuru user (see /etc/sudoers.d/nuru).
+set -e
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+case "$1" in
+  check)
+    apt-get update -q
+    echo "COUNT=$(apt-get -s upgrade | grep -c '^Inst ' || true)"
+    ;;
+  install)
+    apt-get -y -q -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef upgrade
+    apt-get -y -q autoremove
+    apt-get clean
+    echo "Finished."
+    ;;
+  *) echo "usage: nuru-system-update check|install" >&2; exit 2 ;;
+esac

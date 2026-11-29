@@ -212,6 +212,16 @@ class StatusBar(Gtk.Window):
         self.update_status()
         GLib.timeout_add_seconds(20, self.update_status)
 
+        # Edge-swipe gestures (lisgd) talk to the shell with signals
+        import signal
+        self.next_index = 0
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
+                             lambda *a: (self.show_quick(self.status_btn), True)[1])
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2,
+                             lambda *a: (self.show_switcher(self.apps_btn), True)[1])
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGHUP,
+                             lambda *a: (self.next_app(), True)[1])
+
     def bar_button(self, icon_name, action, text=None):
         btn = Gtk.Button()
         btn.get_style_context().add_class("bar-button")
@@ -306,8 +316,15 @@ class StatusBar(Gtk.Window):
             items.append((name, lambda i=app_id: nc.wm_focus(i), "flat-button"))
         self.popover_list(btn, items or [(nc.T("no_apps"), None, "flat-button")])
 
+    def next_app(self):
+        running = self.launcher.running()
+        if running:
+            self.next_index = (self.next_index + 1) % len(running)
+            nc.wm_focus(running[self.next_index])
+
     def show_power(self, btn):
-        self.popover_list(btn, [
+        lock = [(nc.T("lock"), lambda: nc.spawn(["nuru-lock"]), "flat-button")] if nc.pin_is_set() else []
+        self.popover_list(btn, lock + [
             (nc.T("screen_off"), lambda: nc.spawn(["nuru-screen", "off"]), "flat-button"),
             (nc.T("restart"), lambda: subprocess.Popen(["systemctl", "reboot"]), "flat-button"),
             (nc.T("shutdown"), lambda: subprocess.Popen(["systemctl", "poweroff"]), "big-button"),

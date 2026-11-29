@@ -49,7 +49,7 @@ CORE_PACKAGES=(
 # Tried one by one; the image still builds if one is missing from the archive.
 OPTIONAL_PACKAGES=(
   gir1.2-gtklayershell-0.1 wlrctl wvkbd quickjs firmware-misc-nonfree 7zip
-  galculator grim wlr-randr swayidle mako-notifier libnotify-bin
+  galculator grim wlr-randr swayidle mako-notifier libnotify-bin lisgd squeekboard
 )
 
 log "Creating Debian $SUITE armhf root filesystem (slow: runs under emulation)"
@@ -139,6 +139,7 @@ if ! in_chroot sh -c 'command -v qjs' >/dev/null; then
 fi
 
 in_chroot update-desktop-database -q /usr/share/applications || true
+in_chroot glib-compile-schemas /usr/share/glib-2.0/schemas || true
 in_chroot update-mime-database /usr/share/mime || true
 
 log "Services"

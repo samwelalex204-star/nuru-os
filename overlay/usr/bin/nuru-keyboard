@@ -1,0 +1,8 @@
+#!/bin/sh
+# Nuru OS on-screen keyboard. Squeekboard pops up by itself when you tap a text box;
+# wvkbd is the fallback (shown with the keyboard button in the top bar).
+if command -v squeekboard >/dev/null; then
+  gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true 2>/dev/null
+  exec squeekboard
+fi
+exec wvkbd-mobintl --hidden -L 300

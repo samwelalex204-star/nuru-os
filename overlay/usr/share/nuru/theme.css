@@ -115,3 +115,16 @@ dialog, messagedialog { background-color: @nuru_panel; color: @nuru_text; }
 .wall-choice.selected { border-color: @nuru_gold; }
 .panel { background-color: transparent; }
 .panel-card { background-color: #161B22; border: 1px solid #2A3340; border-radius: 16px; }
+
+/* ---------- lock screen ---------- */
+.lock-clock { font-size: 96px; font-weight: 300; color: #FFFFFF; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.pin-dots { font-size: 28px; color: @nuru_gold; min-height: 40px; letter-spacing: 6px; }
+button.pin-key {
+  background-image: none; background-color: rgba(22, 27, 34, 0.85); color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 18px; font-size: 26px; font-weight: 600;
+}
+button.pin-key label { color: #FFFFFF; }
+button.pin-key:hover { background-color: rgba(42, 51, 64, 0.95); }
+button.pin-key:active { background-color: rgba(245, 166, 35, 0.35); }
+button.pin-ok { background-color: @nuru_gold; color: #1A1300; }
+button.pin-ok label { color: #1A1300; }

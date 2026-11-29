@@ -1,0 +1,24 @@
+#!/bin/sh
+# Nuru OS edge swipes (lisgd):
+#   swipe up from the bottom edge   -> Home
+#   swipe down from the top edge    -> Quick settings
+#   swipe right from the left edge  -> next open app
+#   swipe left from the right edge  -> list of open apps
+command -v lisgd >/dev/null || exit 0
+DEV=/dev/input/touchscreen
+i=0
+while [ ! -e "$DEV" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+[ -e "$DEV" ] || exit 0
+SHELL_PAT=/usr/share/nuru/nuru_shell.py
+HOME_CMD="wlrctl toplevel minimize"
+QUICK_CMD="pkill -USR1 -f $SHELL_PAT"
+NEXT_CMD="pkill -HUP -f $SHELL_PAT"
+LIST_CMD="pkill -USR2 -f $SHELL_PAT"
+# Newer lisgd: nfingers,gesture,edge,distance,actmode,command
+lisgd -d "$DEV" -t 120 \
+  -g "1,DU,B,*,R,$HOME_CMD" -g "1,UD,T,*,R,$QUICK_CMD" \
+  -g "1,LR,L,*,R,$NEXT_CMD" -g "1,RL,R,*,R,$LIST_CMD" && exit 0
+# Older lisgd (no actmode field)
+exec lisgd -d "$DEV" -t 120 \
+  -g "1,DU,B,*,$HOME_CMD" -g "1,UD,T,*,$QUICK_CMD" \
+  -g "1,LR,L,*,$NEXT_CMD" -g "1,RL,R,*,$LIST_CMD"

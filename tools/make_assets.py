@@ -41,6 +41,7 @@ ICONS = {
  "camera": f'<path d="M6 16 a3 3 0 0 1 3-3 H15 l3-4 H30 l3 4 H39 a3 3 0 0 1 3 3 V37 a3 3 0 0 1 -3 3 H9 a3 3 0 0 1 -3-3 Z" {S}/><circle cx="24" cy="26" r="7" {S}/>',
  "rotate": f'<rect x="14" y="6" width="20" height="36" rx="3" {S}/><path d="M38 14 a16 16 0 0 1 2 18" {S}/><path d="M36 30 L40 33 L43 28" {S}/>',
  "moon": f'<path d="M33 8 a17 17 0 1 0 7 26 a13 13 0 0 1 -7 -26 Z" {S}/>',
+ "lock": f'<rect x="10" y="21" width="28" height="21" rx="4" {S}/><path d="M16 21 V15 a8 8 0 0 1 16 0 V21" {S}/><circle cx="24" cy="31" r="2.5" fill="#FFFFFF"/>',
  "install": f'<path d="M24 6 V28 M15 20 L24 29 L33 20" {S}/><rect x="7" y="32" width="34" height="10" rx="3" {S}/>',
 }
 for name, body in ICONS.items():

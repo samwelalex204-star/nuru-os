@@ -1,1 +1,3 @@
 nuru ALL=(ALL:ALL) ALL
+# Settings → Updates can install system updates without asking for the password
+nuru ALL=(root) NOPASSWD: /usr/bin/nuru-system-update

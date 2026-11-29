@@ -7,6 +7,10 @@ Our own touch operating system for the **Microsoft Surface RT** (Tegra 3, 2 GB R
 - **Nuru Tube**: a light YouTube app. Shows a progress line while it fetches the video, then plays a single 360p H.264 file, which is cheapest for this chip. An **Audio only** mode plays songs in a now-playing bar
 - **Quick settings** (tap Wi-Fi/battery in the bar): brightness, volume, Wi-Fi, rotate, screenshot, keyboard, wallpaper, screen off
 - **8 wallpapers**, or use your own photo
+- **PIN lock screen** (Settings → Security) at start-up, on screen wake, and from the power menu; change the account password there too
+- **System updates** (Settings → Updates): check and install Debian security and app updates, with live progress
+- **Edge swipes**: up from the bottom = Home, down from the top = quick settings, from the left = next app, from the right = open apps
+- **On-screen keyboard pops up by itself** in text boxes (Squeekboard), with the keyboard button as a fallback
 - Low-battery alerts; the power button and 3 minutes without touch turn the screen off
 - **Speed**: CPU speed policy, compressed RAM swap, quiet fast boot, no animations, Chromium low-end mode
 - **Nuru Settings**: Wi-Fi, brightness, volume, English / Kiswahili, YouTube engine update, storage, about, install to tablet

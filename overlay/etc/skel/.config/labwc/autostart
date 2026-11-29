@@ -1,7 +1,11 @@
 # Nuru OS: started by labwc
 nuru-shell >"$HOME/.cache/nuru-shell.log" 2>&1 &
-# On-screen keyboard, hidden until the keyboard button in the bar is tapped
-wvkbd-mobintl --hidden -L 300 >/dev/null 2>&1 &
+# PIN lock at start-up (does nothing if no PIN is set)
+nuru-lock >/dev/null 2>&1 &
+# On-screen keyboard (pops up in text boxes when squeekboard is available)
+nuru-keyboard >"$HOME/.cache/nuru-keyboard.log" 2>&1 &
+# Edge swipes: up from bottom = Home, down from top = quick settings, sides = switch apps
+nuru-gestures >"$HOME/.cache/nuru-gestures.log" 2>&1 &
 # Notifications (battery, screenshots)
 mako >/dev/null 2>&1 &
 # Turn the screen off after 3 minutes without touch; on again at the first touch
