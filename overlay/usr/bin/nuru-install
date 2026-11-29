@@ -2,7 +2,16 @@
 # Nuru OS installer: copy the running system (from USB) onto the tablet's internal eMMC.
 # WARNING: erases the internal storage, including Windows RT.
 set -euo pipefail
-TARGET="${1:-/dev/mmcblk0}"
+# Find the built-in eMMC (type "MMC"); never pick a microSD card (type "SD").
+TARGET="${1:-}"
+if [ -z "$TARGET" ]; then
+  for b in /sys/block/mmcblk[0-9]; do
+    [ "$(cat "$b/device/type" 2>/dev/null)" = "MMC" ] && TARGET="/dev/$(basename "$b")" && break
+  done
+fi
+[ -n "$TARGET" ] || { echo "Built-in storage (eMMC) not found."; exit 1; }
+[ "$(cat "/sys/block/$(basename "$TARGET")/device/type" 2>/dev/null)" = "MMC" ] \
+  || { echo "$TARGET is not the built-in storage. Stopping."; exit 1; }
 SRC_ROOT="$(findmnt -no SOURCE /)"
 SRC_DISK="/dev/$(lsblk -no PKNAME "$SRC_ROOT" | head -n1)"
 SRC_ESP="$(lsblk -lnpo NAME,LABEL "$SRC_DISK" | awk '$2=="NURUBOOT"{print $1}')"
