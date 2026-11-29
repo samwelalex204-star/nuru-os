@@ -1,0 +1,22 @@
+#!/bin/sh
+# Nuru Store helper: install/remove ONLY apps listed in /usr/share/nuru/store.json.
+# Allowed without a password for the nuru user (see /etc/sudoers.d/nuru).
+set -e
+ACTION="$1"; PKG="$2"
+case "$PKG" in ''|*[!a-z0-9.+-]*) echo "bad package name" >&2; exit 2 ;; esac
+grep -qF "\"pkg\": \"$PKG\"" /usr/share/nuru/store.json || { echo "not in the Nuru Store" >&2; exit 3; }
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+case "$ACTION" in
+  install)
+    # Refresh the package lists if they are more than a day old
+    if [ -z "$(find /var/lib/apt/lists -maxdepth 1 -name '*Packages*' -mtime -1 2>/dev/null | head -n1)" ]; then
+      apt-get update -q
+    fi
+    apt-get install -y -q --no-install-recommends "$PKG"
+    apt-get clean ;;
+  remove)
+    apt-get remove -y -q "$PKG"
+    apt-get autoremove -y -q ;;
+  *) echo "usage: nuru-store-helper install|remove PACKAGE" >&2; exit 2 ;;
+esac
+echo "Finished."

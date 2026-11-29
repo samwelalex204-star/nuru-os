@@ -50,6 +50,7 @@ CORE_PACKAGES=(
 OPTIONAL_PACKAGES=(
   gir1.2-gtklayershell-0.1 wlrctl wvkbd quickjs firmware-misc-nonfree 7zip
   galculator grim wlr-randr swayidle mako-notifier libnotify-bin lisgd squeekboard
+  claws-mail plymouth
 )
 
 log "Creating Debian $SUITE armhf root filesystem (slow: runs under emulation)"
@@ -140,6 +141,10 @@ fi
 
 in_chroot update-desktop-database -q /usr/share/applications || true
 in_chroot glib-compile-schemas /usr/share/glib-2.0/schemas || true
+# Boot logo (Plymouth). No initramfs here, so it starts as soon as systemd is up.
+if in_chroot sh -c 'command -v plymouth-set-default-theme' >/dev/null; then
+  in_chroot plymouth-set-default-theme nuru || true
+fi
 in_chroot update-mime-database /usr/share/mime || true
 
 log "Services"

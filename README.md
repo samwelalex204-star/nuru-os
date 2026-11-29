@@ -10,6 +10,14 @@ Our own touch operating system for the **Microsoft Surface RT** (Tegra 3, 2 GB R
 - **PIN lock screen** (Settings → Security) at start-up, on screen wake, and from the power menu; change the account password there too
 - **System updates** (Settings → Updates): check and install Debian security and app updates, with live progress
 - **Edge swipes**: up from the bottom = Home, down from the top = quick settings, from the left = next app, from the right = open apps
+- **Clock**: alarms (they ring even when the app is closed, with snooze), timer and stopwatch
+- **Calendar** with event reminders (notification + chime)
+- **Weather**: current weather and 7-day forecast for any town (Open-Meteo, no account)
+- **Email**: Claws Mail (Gmail, Outlook, Yahoo and others)
+- **Nuru Store**: install or remove 20 hand-picked apps and games without a password
+- **All apps** drawer with search, including apps added from the Store
+- **Date & time** (Settings): automatic time, time zone, set date/time by hand, 24-hour clock
+- **Boot logo**: Nuru sun, name and progress bar while it starts
 - **On-screen keyboard pops up by itself** in text boxes (Squeekboard), with the keyboard button as a fallback
 - Low-battery alerts; the power button and 3 minutes without touch turn the screen off
 - **Speed**: CPU speed policy, compressed RAM swap, quiet fast boot, no animations, Chromium low-end mode

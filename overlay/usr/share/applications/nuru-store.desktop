@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nuru Store
+Name[sw]=Duka la Nuru
+Comment=Get more apps
+Exec=nuru-store
+Icon=/usr/share/nuru/icons/bag.svg
+Categories=System;

@@ -1,0 +1,30 @@
+# Nuru OS boot screen: sun logo, name and a gold progress bar on the Nuru dark background
+Window.SetBackgroundTopColor(0.055, 0.067, 0.086);
+Window.SetBackgroundBottomColor(0.055, 0.067, 0.086);
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetPosition(cx - logo.image.GetWidth() / 2, cy - logo.image.GetHeight() / 2 - 70, 1);
+
+word.image = Image("wordmark.png");
+word.sprite = Sprite(word.image);
+word.sprite.SetPosition(cx - word.image.GetWidth() / 2, cy + 50, 1);
+
+bar_bg.image = Image("bar-bg.png");
+bar_bg.sprite = Sprite(bar_bg.image);
+bar_bg.sprite.SetPosition(cx - bar_bg.image.GetWidth() / 2, cy + 140, 1);
+
+bar.original = Image("bar.png");
+bar.sprite = Sprite();
+bar.sprite.SetPosition(cx - bar.original.GetWidth() / 2, cy + 140, 2);
+
+fun progress_callback (duration, progress) {
+    w = Math.Int(bar.original.GetWidth() * progress);
+    if (w < 1) w = 1;
+    bar.image = bar.original.Scale(w, bar.original.GetHeight());
+    bar.sprite.SetImage(bar.image);
+}
+Plymouth.SetBootProgressFunction(progress_callback);

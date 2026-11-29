@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Nuru Tube
+Name[sw]=Nuru Tube
 Comment=YouTube for Nuru OS
 Exec=nuru-tube
-Icon=/usr/share/nuru/icons/logo.svg
-Categories=Utility;
+Icon=/usr/share/nuru/icons/play.svg
+Categories=AudioVideo;

@@ -52,6 +52,13 @@ STRINGS = {
     "slides": ("Slides", "Mawasilisho"),
     "notes": ("Notes", "Maandishi"),
     "calculator": ("Calculator", "Kikokotoo"),
+    "datetime": ("Date & time", "Tarehe na saa"),
+    "email": ("Email", "Barua pepe"),
+    "calendar": ("Calendar", "Kalenda"),
+    "clock": ("Clock", "Saa"),
+    "weather": ("Weather", "Hali ya hewa"),
+    "store": ("Store", "Duka"),
+    "all_apps": ("All apps", "Programu zote"),
     "wallpaper": ("Wallpaper", "Picha ya skrini"),
     "own_photo": ("Use my own photo…", "Tumia picha yangu…"),
     "quick": ("Quick settings", "Mipangilio ya haraka"),
@@ -135,6 +142,40 @@ STRINGS = {
 }
 
 
+def L(en, sw):
+    """Inline translation for app-specific text."""
+    return sw if load_settings().get("lang") == "sw" else en
+
+
+def load_json(name, default):
+    try:
+        with open(os.path.join(CONFIG_DIR, name), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(name, data):
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    path = os.path.join(CONFIG_DIR, name)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.replace(path + ".tmp", path)
+
+
+def play_sound(name):
+    """Play one of Nuru's sounds (alarm, chime). Returns the Popen so it can be stopped."""
+    path = os.path.join(NURU_DIR, "sounds", name + ".wav")
+    for cmd in (["pw-play", path], ["aplay", "-q", path], ["paplay", path]):
+        if have(cmd[0]):
+            return spawn(cmd)
+    return None
+
+
+def time_format():
+    return "%H:%M" if load_settings().get("clock_24h", True) else "%I:%M %p"
+
+
 def T(key):
     lang = load_settings().get("lang", "en")
     pair = STRINGS.get(key, (key, key))
@@ -206,6 +247,7 @@ def browser_app_id():
 
 # Tiles on the home screen: (id, label key, icon, colour, command, wayland app_id)
 def app_list():
+    """Home screen tiles. Everything else is in All apps."""
     home = os.path.expanduser("~")
     apps = [
         ("tube", "youtube", "play", "#E53935", ["nuru-tube"], "nuru-tube"),
@@ -218,13 +260,13 @@ def app_list():
         ("files", "files", "folder", "#6D4C41", ["thunar", home], "thunar"),
         ("documents", "documents", "doc", "#1565C0", ["libreoffice", "--writer"],
          "libreoffice-writer"),
-        ("sheets", "sheets", "sheet", "#2E7D32", ["libreoffice", "--calc"], "libreoffice-calc"),
-        ("slides", "slides", "slides", "#D84315", ["libreoffice", "--impress"],
-         "libreoffice-impress"),
-        ("notes", "notes", "notes", "#F9A825", ["mousepad"], "org.xfce.mousepad"),
-        ("calculator", "calculator", "calc", "#5E35B1", ["galculator"], "galculator"),
+        ("email", "email", "mail", "#0277BD", ["claws-mail"], "claws-mail"),
+        ("calendar", "calendar", "calendar", "#C62828", ["nuru-calendar"], "nuru-calendar"),
+        ("clock", "clock", "clock", "#283593", ["nuru-clock"], "nuru-clock"),
+        ("weather", "weather", "weather", "#0097A7", ["nuru-weather"], "nuru-weather"),
+        ("store", "store", "bag", "#2E7D32", ["nuru-store"], "nuru-store"),
         ("settings", "settings", "gear", "#546E7A", ["nuru-settings"], "nuru-settings"),
-        ("terminal", "terminal", "terminal", "#37474F", ["foot"], "foot"),
+        ("apps", "all_apps", "apps", "#37474F", ["nuru-apps"], "nuru-apps"),
     ]
     # Skip apps whose program is not installed (keeps the home screen honest)
     return [a for a in apps if a[4] is not None and (os.environ.get("NURU_DIR") or have(a[4][0]))]

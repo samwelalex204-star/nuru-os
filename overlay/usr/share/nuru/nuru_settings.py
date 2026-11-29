@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nuru_common as nc  # noqa: E402
@@ -479,6 +480,108 @@ def wallpaper_page(win):
     return box
 
 
+def datetime_page(win):
+    L = nc.L
+    box = page_box("datetime")
+    status = label("")
+
+    def timedatectl(*args):
+        return nc.run(["timedatectl"] + list(args), 20)
+
+    # Automatic time
+    auto_row = Gtk.Box(spacing=14)
+    auto_row.pack_start(label(L("Set time automatically (internet)", "Weka saa kiotomatiki (intaneti)"),
+                              "video-title", False), False, False, 0)
+    auto = Gtk.Switch()
+    code, out = timedatectl("show", "-p", "NTP", "--value")
+    auto.set_active(out.strip() == "yes")
+    auto_row.pack_end(auto, False, False, 0)
+    box.pack_start(auto_row, False, False, 0)
+
+    # 24-hour clock
+    fmt_row = Gtk.Box(spacing=14)
+    fmt_row.pack_start(label(L("24-hour clock", "Saa 24"), "video-title", False), False, False, 0)
+    h24 = Gtk.Switch()
+    h24.set_active(nc.load_settings().get("clock_24h", True))
+
+    def set_24(sw, _p):
+        s = nc.load_settings()
+        s["clock_24h"] = sw.get_active()
+        nc.save_settings(s)
+    h24.connect("notify::active", set_24)
+    fmt_row.pack_end(h24, False, False, 0)
+    box.pack_start(fmt_row, False, False, 0)
+
+    # Time zone
+    box.pack_start(label(L("Time zone", "Saa za eneo"), "video-title"), False, False, 0)
+    zrow = Gtk.Box(spacing=10)
+    zone = Gtk.Entry()
+    code, cur = timedatectl("show", "-p", "Timezone", "--value")
+    zone.set_text(cur.strip() or "Africa/Dar_es_Salaam")
+    _c, zones_out = timedatectl("list-timezones")
+    store = Gtk.ListStore(str)
+    for z in zones_out.split():
+        store.append([z])
+    comp = Gtk.EntryCompletion(model=store, text_column=0, minimum_key_length=2)
+    comp.set_match_func(lambda c, key, it, _d: key.lower() in store[it][0].lower(), None)
+    zone.set_completion(comp)
+    zrow.pack_start(zone, True, True, 0)
+    zbtn = button(L("Apply", "Tumia"), "big-button")
+
+    def set_zone(_b):
+        z = zone.get_text().strip()
+        if z not in zones_out.split():
+            status.set_text(L("Unknown time zone. Start typing a city, e.g. Dar_es_Salaam.",
+                              "Saa za eneo hazijulikani. Andika jina la jiji, mf. Dar_es_Salaam."))
+            return
+        code, _o = timedatectl("set-timezone", z)
+        status.set_text(L("Time zone set to ", "Saa za eneo zimewekwa: ") + z if code == 0 else nc.T("failed"))
+    zbtn.connect("clicked", set_zone)
+    zrow.pack_start(zbtn, False, False, 0)
+    box.pack_start(zrow, False, False, 0)
+
+    # Manual date and time
+    manual = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    manual.pack_start(label(L("Set date and time by hand", "Weka tarehe na saa mwenyewe"), "video-title"),
+                      False, False, 0)
+    mrow = Gtk.Box(spacing=16)
+    cal = Gtk.Calendar()
+    mrow.pack_start(cal, False, False, 0)
+    now = time.localtime()
+    hour = Gtk.SpinButton.new_with_range(0, 23, 1)
+    minute = Gtk.SpinButton.new_with_range(0, 59, 1)
+    hour.set_value(now.tm_hour)
+    minute.set_value(now.tm_min)
+    trow = Gtk.Box(spacing=6)
+    trow.set_valign(Gtk.Align.START)
+    trow.pack_start(hour, False, False, 0)
+    trow.pack_start(Gtk.Label(label=":"), False, False, 0)
+    trow.pack_start(minute, False, False, 0)
+    mrow.pack_start(trow, False, False, 0)
+    mbtn = button(L("Set", "Weka"), "big-button")
+    mbtn.set_valign(Gtk.Align.START)
+
+    def set_manual(_b):
+        y, m, d = cal.get_date()
+        stamp = "%04d-%02d-%02d %02d:%02d:00" % (y, m + 1, d, hour.get_value(), minute.get_value())
+        code, _o = timedatectl("set-time", stamp)
+        status.set_text(L("Date and time set.", "Tarehe na saa zimewekwa.") if code == 0 else nc.T("failed"))
+    mbtn.connect("clicked", set_manual)
+    mrow.pack_start(mbtn, False, False, 0)
+    manual.pack_start(mrow, False, False, 0)
+    box.pack_start(manual, False, False, 0)
+    box.pack_start(status, False, False, 0)
+
+    def set_auto(sw, _p):
+        code, _o = timedatectl("set-ntp", "true" if sw.get_active() else "false")
+        manual.set_sensitive(not sw.get_active())
+        if code != 0:
+            status.set_text(nc.T("failed"))
+    auto.connect("notify::active", set_auto)
+    manual.set_sensitive(not auto.get_active())
+    return box
+
+
 def install_page(win):
     box = page_box("install")
     box.pack_start(label(nc.T("install_help")), False, False, 0)
@@ -491,6 +594,7 @@ def install_page(win):
 
 PAGES = [("wifi", "wifi", wifi_page), ("wallpaper", "image", wallpaper_page),
          ("security", "lock", security_page),
+         ("datetime", "clock", datetime_page),
          ("display", "display", display_page),
          ("sound", "sound", sound_page), ("language", "language", language_page),
          ("updates", "update", updates_page), ("storage", "storage", storage_page),

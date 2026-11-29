@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=All apps
+Exec=nuru-apps
+NoDisplay=true

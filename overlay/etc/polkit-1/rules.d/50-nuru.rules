@@ -1,0 +1,7 @@
+// Nuru OS: the tablet's user may set the time, date and time zone without a password.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.timedate1.") === 0 &&
+        subject.user === "nuru" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

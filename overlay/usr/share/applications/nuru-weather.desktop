@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Weather
+Name[sw]=Hali ya hewa
+Comment=Forecast for your town
+Exec=nuru-weather
+Icon=/usr/share/nuru/icons/weather.svg
+Categories=Utility;

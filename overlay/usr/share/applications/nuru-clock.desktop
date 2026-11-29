@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+Name[sw]=Saa
+Comment=Alarms, timer and stopwatch
+Exec=nuru-clock
+Icon=/usr/share/nuru/icons/clock.svg
+Categories=Utility;

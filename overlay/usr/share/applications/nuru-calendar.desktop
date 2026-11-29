@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Name[sw]=Kalenda
+Comment=Events and reminders
+Exec=nuru-calendar
+Icon=/usr/share/nuru/icons/calendar.svg
+Categories=Office;

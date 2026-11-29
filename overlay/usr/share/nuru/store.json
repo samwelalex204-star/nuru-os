@@ -1,0 +1,24 @@
+{
+  "apps": [
+    {"pkg": "firefox-esr", "name": "Firefox", "cat": "Internet", "icon": "globe", "desc": ["Second web browser, sometimes lighter than Chromium", "Kivinjari cha pili, wakati mwingine chepesi kuliko Chromium"]},
+    {"pkg": "claws-mail", "name": "Claws Mail", "cat": "Internet", "icon": "mail", "desc": ["Email (Gmail, Outlook, Yahoo and others)", "Barua pepe (Gmail, Outlook, Yahoo na nyingine)"], "preinstalled": true},
+    {"pkg": "transmission-gtk", "name": "Transmission", "cat": "Internet", "icon": "install", "desc": ["Download large files with torrents", "Pakua faili kubwa kwa torrent"]},
+    {"pkg": "vlc", "name": "VLC", "cat": "Media", "icon": "film", "desc": ["Plays almost every video and audio format", "Hucheza karibu kila aina ya video na sauti"]},
+    {"pkg": "shotwell", "name": "Shotwell", "cat": "Media", "icon": "image", "desc": ["Organise and edit your photos", "Panga na hariri picha zako"]},
+    {"pkg": "abiword", "name": "AbiWord", "cat": "Office", "icon": "doc", "desc": ["Very light word processor (opens .docx)", "Programu nyepesi ya kuandika (hufungua .docx)"]},
+    {"pkg": "gnumeric", "name": "Gnumeric", "cat": "Office", "icon": "sheet", "desc": ["Light spreadsheet (opens .xlsx)", "Jedwali jepesi (hufungua .xlsx)"]},
+    {"pkg": "pdfarranger", "name": "PDF Arranger", "cat": "Office", "icon": "doc", "desc": ["Merge, split and rotate PDF pages", "Unganisha, gawanya na zungusha kurasa za PDF"]},
+    {"pkg": "xournalpp", "name": "Xournal++", "cat": "Office", "icon": "notes", "desc": ["Handwritten notes and PDF annotation", "Maandishi ya mkono na kuandika juu ya PDF"]},
+    {"pkg": "gimp", "name": "GIMP", "cat": "Creative", "icon": "image", "desc": ["Photo editor (heavy on this tablet)", "Kuhariri picha (nzito kwa tablet hii)"]},
+    {"pkg": "inkscape", "name": "Inkscape", "cat": "Creative", "icon": "slides", "desc": ["Vector drawing and logos (heavy)", "Kuchora vekta na nembo (nzito)"]},
+    {"pkg": "gnome-mines", "name": "Mines", "cat": "Games", "icon": "apps", "desc": ["Classic minesweeper", "Mchezo wa mabomu"]},
+    {"pkg": "gnome-sudoku", "name": "Sudoku", "cat": "Games", "icon": "apps", "desc": ["Number puzzles", "Mafumbo ya namba"]},
+    {"pkg": "aisleriot", "name": "Solitaire", "cat": "Games", "icon": "apps", "desc": ["Over 80 card games", "Michezo ya karata zaidi ya 80"]},
+    {"pkg": "gnome-chess", "name": "Chess", "cat": "Games", "icon": "apps", "desc": ["Chess against the computer", "Chesi dhidi ya kompyuta"]},
+    {"pkg": "quadrapassel", "name": "Quadrapassel", "cat": "Games", "icon": "apps", "desc": ["Falling blocks game", "Mchezo wa matofali yanayoanguka"]},
+    {"pkg": "gnome-2048", "name": "2048", "cat": "Games", "icon": "apps", "desc": ["Slide tiles to reach 2048", "Sogeza vigae kufikia 2048"]},
+    {"pkg": "qalculate-gtk", "name": "Qalculate!", "cat": "Tools", "icon": "calc", "desc": ["Scientific calculator with unit and currency conversion", "Kikokotoo cha kisayansi na kubadili vipimo na fedha"]},
+    {"pkg": "gnome-font-viewer", "name": "Fonts", "cat": "Tools", "icon": "doc", "desc": ["View and install fonts", "Tazama na sakinisha fonti"]},
+    {"pkg": "baobab", "name": "Disk Usage", "cat": "Tools", "icon": "storage", "desc": ["See what fills your storage", "Ona kinachojaza hifadhi yako"]}
+  ]
+}

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Nuru
+Description=Nuru OS boot screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/nuru
+ScriptFile=/usr/share/plymouth/themes/nuru/nuru.script

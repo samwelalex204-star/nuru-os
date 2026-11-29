@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Nuru Settings
-Comment=Wi-Fi, display, sound, language
+Name=Settings
+Name[sw]=Mipangilio
+Comment=Wi-Fi, wallpaper, security, updates
 Exec=nuru-settings
-Icon=/usr/share/nuru/icons/logo.svg
-Categories=Utility;
+Icon=/usr/share/nuru/icons/gear.svg
+Categories=Settings;

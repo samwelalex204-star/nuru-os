@@ -53,6 +53,66 @@ class Launcher:
             self.procs[app_id] = p
 
 
+class Reminders:
+    """Rings alarms (alarms.json) and calendar reminders (events.json) every 15 s."""
+
+    def __init__(self):
+        self.fired = {}
+        GLib.timeout_add_seconds(15, self.check)
+
+    def ring(self, label, snooze=True):
+        cmd = ["nuru-clock", "--ring", label]
+        if not snooze:
+            cmd.append("--no-snooze")
+        nc.spawn(cmd)
+
+    def check(self):
+        now = time.localtime()
+        minute_key = (now.tm_year, now.tm_yday, now.tm_hour, now.tm_min)
+        data = nc.load_json("alarms.json", {"alarms": [], "snoozes": []})
+        changed = False
+        for a in data.get("alarms", []):
+            if not a.get("enabled", True) or a.get("hour") != now.tm_hour or a.get("minute") != now.tm_min:
+                continue
+            days = a.get("days", [])
+            if days and now.tm_wday not in days:
+                continue
+            if self.fired.get(a["id"]) == minute_key:
+                continue
+            self.fired[a["id"]] = minute_key
+            self.ring(a.get("label") or nc.L("Alarm", "Kengele"))
+            if not days:            # one-time alarm switches itself off
+                a["enabled"] = False
+                changed = True
+        due = [x for x in data.get("snoozes", []) if x.get("at", 0) <= time.time()]
+        if due:
+            data["snoozes"] = [x for x in data["snoozes"] if x not in due]
+            changed = True
+            for x in due:
+                self.ring(x.get("label", ""))
+        if changed:
+            nc.save_json("alarms.json", data)
+
+        events = nc.load_json("events.json", [])
+        ev_changed = False
+        for ev in events:
+            if ev.get("notified") or ev.get("remind") is None:
+                continue
+            try:
+                start = time.mktime(time.strptime(ev["date"] + " " + ev.get("time", "09:00"),
+                                                  "%Y-%m-%d %H:%M"))
+            except (KeyError, ValueError):
+                continue
+            if start - ev["remind"] * 60 <= time.time() <= start + 3600:
+                ev["notified"] = True
+                ev_changed = True
+                nc.notify(ev.get("title", ""), "%s %s" % (nc.L("Starts at", "Inaanza saa"), ev.get("time", "")))
+                nc.play_sound("chime")
+        if ev_changed:
+            nc.save_json("events.json", events)
+        return True
+
+
 class HomeWindow(Gtk.Window):
     def __init__(self, launcher):
         super().__init__(title="Nuru Home")
@@ -147,7 +207,8 @@ class HomeWindow(Gtk.Window):
         now = time.localtime()
         lang = "sw" if self.lang == "sw" else "en"
         self.greet.set_text(nc.T("greeting"))
-        self.clock.set_text(time.strftime("%H:%M", now))
+        self.clock.set_text(time.strftime(nc.time_format(), now).lstrip("0") if not
+                            nc.load_settings().get("clock_24h", True) else time.strftime("%H:%M", now))
         self.date.set_text("%s, %d %s" % (WEEKDAYS[lang][now.tm_wday], now.tm_mday,
                                           MONTHS[lang][now.tm_mon - 1]))
         return True
@@ -237,7 +298,7 @@ class StatusBar(Gtk.Window):
         return btn
 
     def update_clock(self):
-        self.clock.set_text(time.strftime("%H:%M"))
+        self.clock.set_text(time.strftime(nc.time_format()))
         return True
 
     def update_status(self):
@@ -440,6 +501,7 @@ def main():
     GLib.set_prgname("nuru-shell")
     nc.apply_theme()
     launcher = Launcher()
+    reminders = Reminders()  # noqa: F841  (keeps the alarm checker alive)
     home = HomeWindow(launcher)
     bar = StatusBar(launcher)
     for w in (home, bar):

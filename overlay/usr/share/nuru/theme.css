@@ -128,3 +128,32 @@ button.pin-key:hover { background-color: rgba(42, 51, 64, 0.95); }
 button.pin-key:active { background-color: rgba(245, 166, 35, 0.35); }
 button.pin-ok { background-color: @nuru_gold; color: #1A1300; }
 button.pin-ok label { color: #1A1300; }
+
+/* ---------- build 6: clock, calendar, weather, store, all apps ---------- */
+.clock-huge { font-size: 110px; font-weight: 300; color: @nuru_text; }
+.alarm-time { font-size: 40px; font-weight: 300; color: @nuru_text; min-width: 160px; }
+.ring { background-color: #0E1116; }
+notebook.nuru-tabs header { background-color: @nuru_panel; border: none; }
+notebook.nuru-tabs tab { padding: 14px 28px; font-size: 18px; color: @nuru_muted; }
+notebook.nuru-tabs tab:checked { color: @nuru_gold; box-shadow: inset 0 -3px @nuru_gold; }
+notebook.nuru-tabs stack { background-color: @nuru_bg; }
+spinbutton { font-size: 28px; min-width: 80px; }
+button.cal-day { background-image: none; background-color: @nuru_card; color: @nuru_text;
+  border: 1px solid #2A3340; border-radius: 12px; font-size: 18px; min-height: 52px; }
+button.cal-day:hover { background-color: #242D39; }
+button.cal-other { color: #5C6675; background-color: #141920; }
+button.cal-today { border: 2px solid @nuru_gold; }
+button.cal-selected { background-color: @nuru_gold; color: #1A1300; }
+button.cal-selected label { color: #1A1300; }
+button.app-item { background-image: none; background-color: transparent; border: none;
+  border-radius: 14px; padding: 12px 4px; color: @nuru_text; }
+button.app-item:hover { background-color: #1C232D; }
+togglebutton.chip:checked, button.chip:checked { background-color: @nuru_gold; color: #1A1300; }
+spinbutton { color: @nuru_text; background-color: @nuru_card; border: 1px solid #2A3340; border-radius: 12px; }
+spinbutton entry, spinbutton text { color: @nuru_text; background-color: transparent; }
+spinbutton button { background-image: none; background-color: #2A3340; color: @nuru_text; border: none; min-width: 44px; }
+calendar { background-color: @nuru_card; color: @nuru_text; border: 1px solid #2A3340; border-radius: 10px; padding: 6px; font-size: 15px; }
+calendar.header, calendar.button { color: @nuru_text; background-image: none; background-color: transparent; }
+calendar:selected { background-color: @nuru_gold; color: #1A1300; border-radius: 6px; }
+calendar.highlight { color: @nuru_gold; }
+calendar:indeterminate { color: #5C6675; }

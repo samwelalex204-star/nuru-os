@@ -42,9 +42,32 @@ ICONS = {
  "rotate": f'<rect x="14" y="6" width="20" height="36" rx="3" {S}/><path d="M38 14 a16 16 0 0 1 2 18" {S}/><path d="M36 30 L40 33 L43 28" {S}/>',
  "moon": f'<path d="M33 8 a17 17 0 1 0 7 26 a13 13 0 0 1 -7 -26 Z" {S}/>',
  "lock": f'<rect x="10" y="21" width="28" height="21" rx="4" {S}/><path d="M16 21 V15 a8 8 0 0 1 16 0 V21" {S}/><circle cx="24" cy="31" r="2.5" fill="#FFFFFF"/>',
+ "clock": f'<circle cx="24" cy="24" r="18" {S}/><path d="M24 13 V24 L31 29" {S}/>',
+ "calendar": f'<rect x="7" y="10" width="34" height="31" rx="4" {S}/><path d="M7 19 H41 M16 6 V13 M32 6 V13" {S}/><path d="M15 26 H18 M23 26 H26 M31 26 H34 M15 33 H18 M23 33 H26" {S}/>',
+ "mail": f'<rect x="6" y="11" width="36" height="26" rx="4" {S}/><path d="M7 13 L24 26 L41 13" {S}/>',
+ "bag": f'<path d="M10 16 H38 L36 41 H12 Z" {S}/><path d="M18 16 V12 a6 6 0 0 1 12 0 V16" {S}/>',
+ "weather": f'<circle cx="18" cy="17" r="6" {S}/><path d="M14 38 H34 a7 7 0 0 0 0 -14 a10 10 0 0 0 -19 2 a6 6 0 0 0 -1 12 Z" {S}/>',
  "install": f'<path d="M24 6 V28 M15 20 L24 29 L33 20" {S}/><rect x="7" y="32" width="34" height="10" rx="3" {S}/>',
 }
 for name, body in ICONS.items():
+    with open(f"{OUT}/icons/{name}.svg", "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">{body}</svg>\n')
+
+# Colour weather icons
+SUN = '<circle cx="24" cy="24" r="9" fill="#FFC531"/>' + "".join(
+    f'<path d="M{24+13*math.cos(a):.1f} {24+13*math.sin(a):.1f} L{24+18*math.cos(a):.1f} {24+18*math.sin(a):.1f}" stroke="#FFC531" stroke-width="3" stroke-linecap="round"/>'
+    for a in [i*math.pi/4 for i in range(8)])
+CLOUD = '<path d="M14 38 H35 a7 7 0 0 0 0 -14 a10 10 0 0 0 -19 2 a6 6 0 0 0 -2 12 Z" fill="#DCE3EC"/>'
+DARK = '<path d="M14 34 H35 a7 7 0 0 0 0 -14 a10 10 0 0 0 -19 2 a6 6 0 0 0 -2 12 Z" fill="#8F9BAA"/>'
+WEATHER = {
+ "w-sun": SUN,
+ "w-cloud-sun": '<g transform="translate(-6,-7) scale(0.8)">' + SUN + '</g>' + CLOUD,
+ "w-cloud": CLOUD,
+ "w-fog": CLOUD + '<path d="M10 42 H38 M14 46 H34" stroke="#DCE3EC" stroke-width="2.5" stroke-linecap="round"/>',
+ "w-rain": DARK + '<path d="M17 38 L15 44 M24 38 L22 44 M31 38 L29 44" stroke="#4FC3F7" stroke-width="3" stroke-linecap="round"/>',
+ "w-storm": DARK + '<path d="M25 34 L20 41 H26 L22 47" stroke="#FFC531" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+}
+for name, body in WEATHER.items():
     with open(f"{OUT}/icons/{name}.svg", "w") as f:
         f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">{body}</svg>\n')
 
